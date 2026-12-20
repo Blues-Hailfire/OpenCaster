@@ -1,0 +1,13 @@
+services:
+  opencaster:
+    image: ghcr.io/blues-hailfire/opencaster
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./data:/data
+      - /run/dbus:/run/dbus:ro
+    # Ubuntu: AppArmor blocks Bluetooth without this
+    # security_opt:
+    #   - apparmor=unconfined

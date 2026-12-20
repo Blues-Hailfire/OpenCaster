@@ -5,6 +5,9 @@ From source, everything lives in the repository.  In a PyInstaller build
 and the user's own files – media/, casts, profiles, progress, settings –
 sit next to the exe where they're easy to find, or under
 %LOCALAPPDATA%\\OpenCaster if that folder isn't writable.
+
+OPENCASTER_DATA moves casts, profiles, progress and settings to another
+folder (the Docker image keeps them in a volume).
 """
 
 import os
@@ -37,7 +40,8 @@ ICONS_DIR     = SPELLS_DIR / "icons"            # original gesture PNGs (eigger,
 MEDIA_DIR     = ROOT / "media"                  # spellbook.json + sounds/videos (gitignored)
 if FROZEN and not MEDIA_DIR.is_dir():           # media/ next to the exe even when data moved
     MEDIA_DIR = Path(sys.executable).resolve().parent / "media"
-CASTS_FILE    = ROOT / "casts" / "casts.jsonl"  # labelled casts
-PROFILES_FILE = ROOT / "wand_profiles.json"     # per-wand motion calibration
-PROGRESS_FILE = ROOT / "progress.json"          # spell mastery counts (gitignored)
-SETTINGS_FILE = ROOT / "settings.json"          # default colour, house, patronus, API (gitignored)
+DATA_DIR      = Path(os.environ.get("OPENCASTER_DATA") or ROOT)
+CASTS_FILE    = DATA_DIR / "casts" / "casts.jsonl"  # labelled casts
+PROFILES_FILE = DATA_DIR / "wand_profiles.json"     # per-wand motion calibration
+PROGRESS_FILE = DATA_DIR / "progress.json"          # spell mastery counts (gitignored)
+SETTINGS_FILE = DATA_DIR / "settings.json"          # default colour, house, patronus, API (gitignored)
