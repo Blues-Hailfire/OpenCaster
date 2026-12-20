@@ -13,7 +13,6 @@ videos/
 progress.json
 settings.json
 wand_profiles.json
-/data/
 *.tmp
 
 # Python

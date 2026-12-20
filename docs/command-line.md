@@ -45,9 +45,10 @@ your own.
 
 - **Data:** settings, progress and wand profiles are kept in `data/`.  The
   first start creates `settings.json` there, with passive mode on.
-- **API from other machines:** set a `token` under `api` in
-  `data/settings.json`, change the port in `docker-compose.yml` to
-  `"8765:8765"` and run `docker compose up -d --force-recreate`.
+- **API:** any device on your network can use it.  To require a token, set
+  `token` under `api` in `data/settings.json` and run
+  `docker compose restart`.  If you bring your own `settings.json`, set
+  `host` there to `0.0.0.0`, or the API can't be reached.
 - **Options** such as `--npc hard` go in `command: ["--npc", "hard"]`.
 - **Ubuntu:** if scanning fails with an AppArmor error, uncomment
   `security_opt`.
