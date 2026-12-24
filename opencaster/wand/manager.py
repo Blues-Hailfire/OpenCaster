@@ -181,9 +181,9 @@ class WandManager:
             w.play(effect)
 
     def play_macro(self, macro: list, variables: Optional[dict] = None,
-                   address: Optional[str] = None):
+                   address: Optional[str] = None, fresh: bool = False):
         for w in self._targets(address):
-            w.play_macro(macro, variables)
+            w.play_macro(macro, variables, fresh)
 
     def play_boxes_macro(self, macro: list, variables: Optional[dict] = None):
         for box in tuple(self.boxes.values()):

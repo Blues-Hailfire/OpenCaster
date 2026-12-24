@@ -48,7 +48,7 @@ a wand macro fall back to a generic pulse in the wand's colour.  Colovaria's
 | Effect | When |
 |--------|------|
 | `welcome` | Connect: the wand's colour sweeps handle → tip, two buzzes, a glow that fades out |
-| `breathe` | Cast window open: a bloom, then a slow breath in the wand's colour (body only) |
+| `breathe` | Cast window open: a bloom, then a slow breath in the wand's colour (body only); interrupts a spell's light only after a 0.3 s hold |
 | `success` | Spell without its own macro: buzz, colour wave tip → handle, white flash |
 | `fail` | Failed cast: a faint red wash on the body, no buzz |
 | `display` | Display mode: a steady glow in the wand's colour (body only, unless **Light the tip too** is on) from connecting until its pads are pressed |

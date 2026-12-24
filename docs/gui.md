@@ -42,6 +42,8 @@ for every connected wand (its colour, nickname and battery) and any boxes;
   at the tip, and a soft wand sound plays.
 - **End:** release any pad (or wait 8 s).  The trail is then matched.
 - **Quick taps:** releasing within 0.5 s isn't counted as a cast.
+- **While a spell's light is still playing**, holding all four pads for 0.3 s
+  interrupts it for the next cast; a shorter touch leaves it playing.
 - **Result:** a recognised spell bursts in its colours, plays its
   light/haptic effect on the wand (and box), its casting sound and its
   payoff video (Expecto Patronum is followed by your Patronus).  A failed

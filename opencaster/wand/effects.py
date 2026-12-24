@@ -316,8 +316,22 @@ def macro_to_frames(macro: Iterable[dict], max_len: int,
     return frames
 
 
+def macro_seconds(macro: Iterable[dict]) -> float:
+    """How long a macro is visible: until its last fade is over."""
+    at = end = 0.0
+    for c in expand_loops(macro):
+        if c.get("command") == "delay":
+            at += _ms(c["duration"]) / 1000
+        elif c.get("command") == "changeled":
+            end = max(end, at + _ms(c["duration"]) / 1000)
+    return max(at, end)
+
+
 def macro_effect(macro: Iterable[dict], mtu: Optional[int] = None,
-                 variables: Optional[dict] = None) -> Effect:
-    """A spellbook macro as a playable effect for a link with this MTU."""
+                 variables: Optional[dict] = None, fresh: bool = False) -> Effect:
+    """A spellbook macro as a playable effect for a link with this MTU.
+    `fresh` turns the lights off first: many macros light the groups one after
+    another, and would leave the cast window's colour on those still waiting."""
     max_len = max(20, (mtu or 23) - ATT_OVERHEAD)
-    return ((p.EFFECT_PREFIX, 0.0),) + tuple(macro_to_frames(macro, max_len, variables))
+    start = ((p.LIGHTS_OFF, p.HW_INIT_GAP_S),) if fresh else ()
+    return start + ((p.EFFECT_PREFIX, 0.0),) + tuple(macro_to_frames(macro, max_len, variables))

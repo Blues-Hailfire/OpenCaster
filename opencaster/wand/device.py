@@ -107,9 +107,9 @@ class Device:
         if self.connected:
             self._effect = asyncio.create_task(self._run(effect))
 
-    def play_macro(self, macro: list, variables: Optional[dict] = None):
-        """Play an original-app (spellbook.json) macro."""
-        self.play(macro_effect(macro, self.mtu, variables))
+    def play_macro(self, macro: list, variables: Optional[dict] = None, fresh: bool = False):
+        """Play an original-app (spellbook.json) macro; `fresh`: lights off first."""
+        self.play(macro_effect(macro, self.mtu, variables, fresh))
 
     async def play_and_wait(self, effect: Effect):
         """Play an effect and wait for it.  If a newer effect replaces it

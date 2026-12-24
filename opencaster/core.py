@@ -60,6 +60,9 @@ MODES = ("race", "clash", "club")         # duel modes
 BATTLE_KEYS = frozenset(spell_key(n) for n in battle_spells())
 
 
+INTERRUPT_S = 0.3       # hold all four pads this long to interrupt a spell's light
+
+
 class OpenCaster:
     def __init__(self, spells_dir=paths.SPELLS_DIR, media_dir=paths.MEDIA_DIR,
                  casts_file=paths.CASTS_FILE, profiles_file=paths.PROFILES_FILE,
@@ -92,6 +95,8 @@ class OpenCaster:
         self._npc_timers: list = []
         self._aim: dict = {}                # address → {tracker, glow, lit}: wands steering
         self._payoff_until: dict = {}       # address → loop time its spell light ends
+        self._spell_until: dict = {}        # address → the same, with the last fade over
+        self._window_glow: dict = {}        # address → timer: cast glow waiting to interrupt a spell's light
         self._display: set = set()          # wands showing their display-mode glow
         self._testing: dict = {}            # address → glow again after the lights test (display mode)?
         self.manager = WandManager(auto=self.profiles.auto_connect(), boxes=boxes,
@@ -695,6 +700,8 @@ class OpenCaster:
                     self._display_start(a)
             if name == "disconnected":
                 self._aim_end(a, clear=False)
+                self._window_glow_end(a)
+                self._spell_until.pop(a, None)
                 self._display.discard(a)
                 self._testing.pop(a, None)
                 self.wands.pop(a, None)
@@ -713,14 +720,45 @@ class OpenCaster:
 
     # ── sessions → effects ────────────────────────────────────────────────────
 
+    def _spell_playing(self, address: str) -> bool:
+        """Is the wand's last spell still lighting it?  (Duels have their own
+        cues, which never wait for one.)"""
+        if not self._loop or self._duelling and address in self.duel.players:
+            return False
+        return self._loop.time() < self._spell_until.get(address, 0.0)
+
+    def _window_glow_start(self, address: str):
+        """The cast-window glow.  Closing the hand again after a cast often
+        brushes all four pads, so a spell still playing is only interrupted
+        once they have been held for INTERRUPT_S."""
+        def glow():
+            self._window_glow.pop(address, None)
+            self.manager.play(effects.breathe(self.wand_leds(address)), address)
+
+        self._window_glow_end(address)
+        if self._spell_playing(address):
+            self._window_glow[address] = self._loop.call_later(INTERRUPT_S, glow)
+        else:
+            glow()
+
+    def _window_glow_end(self, address: str) -> bool:
+        """The window closed; True if its glow was still waiting (the spell's
+        light was never interrupted)."""
+        timer = self._window_glow.pop(address, None)
+        if timer:
+            timer.cancel()
+        return timer is not None
+
     def _on_session(self, address: str, name: str, payload=None):
+        waiting = name in ("tap", "calibrating", "cast") and self._window_glow_end(address)
         if name == "window_open":
             self._aim_end(address, clear=False)   # a new cast lets go of what it was steering
-            self.manager.play(effects.breathe(self.wand_leds(address)), address)
+            self._window_glow_start(address)
             if self.duel:
                 self.duel.window_opened(address)
         elif name in ("tap", "calibrating"):
-            self.manager.play(effects.clear(), address)
+            if not waiting:
+                self.manager.play(effects.clear(), address)
             if self._turn_based(address):
                 self.duel.window_closed(address)
         elif name == "cast":
@@ -768,13 +806,19 @@ class OpenCaster:
         info = self.spellbook.get(name)
         macro = info.wand_macro() if info else None
         if macro:
-            self.manager.play_macro(macro, self.variables, address)
-            steps = effects.macro_to_frames(macro, 512, self.variables)
+            # fresh: none of the cast window's glow stays on beside the spell's colours
+            self.manager.play_macro(macro, self.variables, address, fresh=True)
+            steps = effects.macro_effect(macro, 512, self.variables, fresh=True)
+            # each wait can run a timer tick (16 ms on Windows) late; 20 bytes: the most frames
+            late = 0.016 * len(effects.macro_to_frames(macro, 20, self.variables))
+            seconds = effects.macro_seconds(macro) + late
         else:
             steps = effects.success(self.wand_leds(address))
             self.manager.play(steps, address)
+            seconds = sum(w for _f, w in steps) + 0.6        # its fade out
         if self._loop:      # when its last step (usually a fade out) starts: a steering glow takes over
             self._payoff_until[address] = self._loop.time() + sum(w for _f, w in steps) + 0.05
+            self._spell_until[address] = self._loop.time() + seconds + 0.1
         box = info.box_macro() if info else None
         if box:
             self.manager.play_boxes_macro(box, self.variables)
