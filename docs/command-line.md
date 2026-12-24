@@ -27,3 +27,28 @@ mode apply headless too.
 
 `--address AA:BB:...` picks a wand for the wand commands; `replay --wand
 ADDRESS` uses that wand's calibration.
+
+## Docker
+
+`docker-compose.yml` runs `python -m opencaster` with the
+[control API](api.md) on port 8765.  It needs a Linux host with Bluetooth
+(BlueZ), which the container reaches through D-Bus.
+
+```bash
+docker compose up -d
+docker compose logs -f
+curl http://127.0.0.1:8765/api/status
+```
+
+This uses the image GitHub Actions builds from `main`; add `--build` to build
+your own.
+
+- **Data:** settings, progress and wand profiles are kept in `data/`.  The
+  first start creates `settings.json` there, with passive mode on.
+- **API:** any device on your network can use it.  To require a token, set
+  `token` under `api` in `data/settings.json` and run
+  `docker compose restart`.  If you bring your own `settings.json`, set
+  `host` there to `0.0.0.0`, or the API can't be reached.
+- **Options** such as `--npc hard` go in `command: ["--npc", "hard"]`.
+- **Ubuntu:** if scanning fails with an AppArmor error, uncomment
+  `security_opt`.
