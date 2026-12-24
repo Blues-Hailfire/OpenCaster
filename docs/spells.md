@@ -11,6 +11,10 @@ is the file name.  Name it after the spellbook entry (e.g.
 **Reload spells** reloads templates and effects without restarting.
 
 ## Adding a spell
+<img width="1532" height="880" alt="image" src="https://github.com/user-attachments/assets/e67930fb-b724-4c0b-8d1b-c190d3424a6e" />
+<img width="1919" height="1030" alt="image" src="https://github.com/user-attachments/assets/f878aa16-7007-4e35-aeda-24720fab5ebf" />
+
+
 
 - **In the app:** Spellbook → **Add Custom Spell**.  Draw the gesture with the
   mouse or choose an SVG, fill in its details and pick its files; see
