@@ -89,9 +89,10 @@ class OpenCaster:
         self._aim: dict = {}                # address → {tracker, glow, lit}: wands steering
         self._payoff_until: dict = {}       # address → loop time its spell light ends
         self._display: set = set()          # wands showing their display-mode glow
+        self._testing: dict = {}            # address → glow again after the lights test (display mode)?
         self.manager = WandManager(auto=self.profiles.auto_connect(), boxes=boxes,
                                    passive=self.settings.passive_mode,
-                                   welcome=lambda info: effects.welcome(self.wand_rgb(info.address)))
+                                   welcome=lambda info: effects.welcome(self.wand_leds(info.address)))
         self.manager.events.on("*", self._on_wand)
         self.use_api = use_api
         self.api = None
@@ -129,6 +130,20 @@ class OpenCaster:
     def wand_rgb(self, address: str) -> tuple:
         return rgb(self.wand_color(address))
 
+    def led_colors(self, address: str) -> Optional[list]:
+        """The wand's own colour for each light, tip to handle, or None when
+        they all share its colour."""
+        try:
+            colors = [normalise_color(c) for c in self.profiles.get(address, "led_colors") or ()]
+        except (TypeError, ValueError):
+            return None
+        return colors if len(colors) == 4 else None
+
+    def wand_leds(self, address: str) -> tuple:
+        """What the wand's effects are played in: an RGB for each light."""
+        own = self.led_colors(address)
+        return tuple(rgb(c) for c in own) if own else (self.wand_rgb(address),) * 4
+
     def wand_label(self, address: str) -> str:
         if address == N.NPC:
             return N.NAME
@@ -146,7 +161,9 @@ class OpenCaster:
                 "nickname": self.profiles.get(address, "nickname") or "",
                 "label": self.wand_label(address), "color": self.wand_color(address),
                 "own_color": bool(self.profiles.get(address, "color")),
+                "led_colors": self.led_colors(address),
                 "display_mode": bool(self.profiles.get(address, "display_mode")),
+                "display_tip": bool(self.profiles.get(address, "display_tip")),
                 "connected": address in self.wands, "ready": address in self.ready,
                 "wanted": self.manager.is_wanted(address),
                 "battery": self.battery.get(address)}
@@ -228,7 +245,7 @@ class OpenCaster:
         tracker = GestureTracker.from_profile(self.profiles.motion(address))
         tracker.begin()
         info = self.spellbook.get(spell) if spell else None
-        colour = rgb(info.colors[0]) if info and info.colors else self.wand_rgb(address)
+        colour = rgb(info.colors[0]) if info and info.colors else self.wand_leds(address)
         wait = max(0.0, self._payoff_until.get(address, 0.0) - self._loop.time())
         self._aim[address] = {"tracker": tracker, "lit": False,
                               "glow": self._loop.call_later(wait, lambda: self._aim_glow(address, colour))}
@@ -237,7 +254,7 @@ class OpenCaster:
         aim = self._aim.get(address)
         if aim:
             aim["lit"] = True
-            self.manager.play(effects.glow(*colour, fade_ms=600), address)
+            self.manager.play(effects.steady(colour, fade_ms=600), address)
 
     def _aim_feed(self, address: str, samples):
         tracker = self._aim[address]["tracker"]
@@ -307,6 +324,17 @@ class OpenCaster:
         self._show_color(address)
         self.events.emit("wand_info", self.wand_info(address))
 
+    def set_led_colors(self, address: str, colors: Optional[list]):
+        """A colour for each light, tip to handle; None: all in the wand's colour."""
+        if colors is not None:
+            colors = [normalise_color(c) for c in colors]
+            if len(colors) != 4:
+                raise ValueError(f"need 4 colours, got {len(colors)}")
+        self.profiles.set(address, "led_colors", colors,
+                          self.wands[address].name if address in self.wands else "")
+        self._show_color(address, tip=True)
+        self.events.emit("wand_info", self.wand_info(address))
+
     def set_nickname(self, address: str, nickname: str):
         self.profiles.set(address, "nickname", nickname.strip() or None,
                           self.wands[address].name if address in self.wands else "")
@@ -340,20 +368,29 @@ class OpenCaster:
             self._display_end(address)
         self.events.emit("wand_info", self.wand_info(address))
 
+    def set_display_tip(self, address: str, on: bool):
+        """Light the tip too in display mode."""
+        self.profiles.set(address, "display_tip", True if on else None,
+                          self.wands[address].name if address in self.wands else "")
+        if address in self.ready and self.profiles.get(address, "display_mode"):
+            self._display_start(address)         # show the difference
+        self.events.emit("wand_info", self.wand_info(address))
+
     def _display_start(self, address: str):
         self._display.add(address)
-        self.manager.play(effects.display(self.wand_rgb(address)), address)
+        self.manager.play(effects.display(self.wand_leds(address),
+                                          tip=bool(self.profiles.get(address, "display_tip"))), address)
 
     def _display_end(self, address: str):
         if address in self._display:
             self._display.discard(address)
             self.manager.play(effects.clear(), address)
 
-    def _show_color(self, address: str):
+    def _show_color(self, address: str, tip: bool = False):
         if address in self._display:              # keep glowing, in the new colour
-            self.manager.play(effects.display(self.wand_rgb(address)), address)
+            self._display_start(address)
         elif address in self.wands:
-            self.manager.play(effects.color_preview(self.wand_rgb(address)), address)
+            self.manager.play(effects.color_preview(self.wand_leds(address), tip), address)
 
     # direct control (API) ---------------------------------------------------------
 
@@ -370,6 +407,24 @@ class OpenCaster:
         for a in self.resolve(wand):
             self.manager.play(effects.clear(), a)
 
+    def test_lights(self, address: str, groups):
+        """The GUI's haptics menu: light exactly these LED groups (0 tip … 3
+        handle) in the wand's colour."""
+        if address not in self._testing:         # it takes over from the display-mode glow
+            self._testing[address] = address in self._display
+            self._display.discard(address)
+        self.manager.play(effects.test_lights(self.wand_leds(address), groups), address)
+
+    def test_vibrate(self, address: str, duration_ms: int):
+        self.manager.play(effects.vibrate(duration_ms), address)
+
+    def end_test(self, address: str):
+        """The haptics menu closed: lights out, or back to the display-mode glow."""
+        if self._testing.pop(address, False):
+            self._display_start(address)
+        else:
+            self.manager.play(effects.clear(), address)
+
     def play_effect(self, wand, name: Optional[str] = None, spell: Optional[str] = None,
                     macro: Optional[list] = None):
         targets = self.resolve(wand)
@@ -380,8 +435,8 @@ class OpenCaster:
                 self.manager.play_macro(macro, self.variables, a)
             elif name in ("welcome", "success", "glow", "breathe", "countdown", "go", "locked_in",
                           "duel_won"):
-                fn = effects.BUILTIN[name]
-                self.manager.play(fn(*self.wand_rgb(a)) if name == "glow" else fn(self.wand_rgb(a)), a)
+                fn = effects.steady if name == "glow" else effects.BUILTIN[name]
+                self.manager.play(fn(self.wand_leds(a)), a)
             elif name in effects.BUILTIN:
                 self.manager.play(effects.BUILTIN[name](), a)
             else:
@@ -467,16 +522,16 @@ class OpenCaster:
             self._duel_turn = None
             for a in live:
                 self.sessions[a].set_target(None)
-                self.manager.play(effects.countdown_tick(self.wand_rgb(a)), a)
+                self.manager.play(effects.countdown_tick(self.wand_leds(a)), a)
         elif phase == "racing" and snap["mode"] == "club":
             if snap["turn_no"] != self._duel_turn:  # your turn: a flash on that wand only
                 self._duel_turn = snap["turn_no"]
                 if snap["turn"] in live:
-                    self.manager.play(effects.go(self.wand_rgb(snap["turn"])), snap["turn"])
+                    self.manager.play(effects.go(self.wand_leds(snap["turn"])), snap["turn"])
         elif phase == "racing" and new_phase:
             for a in live:
                 self.sessions[a].set_target(None if clash else snap["spell"])
-                self.manager.play(effects.go(self.wand_rgb(a)), a)
+                self.manager.play(effects.go(self.wand_leds(a)), a)
         elif phase == "result":
             winner = snap["round_winner"]
             for a in live:
@@ -492,7 +547,7 @@ class OpenCaster:
         elif phase in ("finished", "cancelled"):
             for a in live:
                 if phase == "finished" and a == snap["winner"]:
-                    self.manager.play(effects.duel_won(self.wand_rgb(a)), a)
+                    self.manager.play(effects.duel_won(self.wand_leds(a)), a)
                 elif phase == "finished" and snap["mode"] != "club":   # the club's loser has faded
                     self.manager.play(effects.round_lost(), a)
             self._sync_sessions()             # practice spell / labelling as now set
@@ -595,6 +650,8 @@ class OpenCaster:
             elif isinstance(ev, p.Buttons):
                 if ev.mask:                   # before the session: a cast window's glow wins
                     self._display_end(a)
+                    if a in self._testing:
+                        self._testing[a] = False
                 if a in self.sessions:
                     self.sessions[a].feed_buttons(ev.mask)
             elif isinstance(ev, p.SpellCast):
@@ -635,6 +692,7 @@ class OpenCaster:
             if name == "disconnected":
                 self._aim_end(a, clear=False)
                 self._display.discard(a)
+                self._testing.pop(a, None)
                 self.wands.pop(a, None)
                 self.ready.discard(a)
                 self.battery.pop(a, None)
@@ -654,7 +712,7 @@ class OpenCaster:
     def _on_session(self, address: str, name: str, payload=None):
         if name == "window_open":
             self._aim_end(address, clear=False)   # a new cast lets go of what it was steering
-            self.manager.play(effects.breathe(self.wand_rgb(address)), address)
+            self.manager.play(effects.breathe(self.wand_leds(address)), address)
             if self.duel:
                 self.duel.window_opened(address)
         elif name in ("tap", "calibrating"):
@@ -677,7 +735,7 @@ class OpenCaster:
                         payload = payload.rejected(note)
                     else:
                         held = True
-                        self.manager.play(effects.locked_in(self.wand_rgb(address)), address)
+                        self.manager.play(effects.locked_in(self.wand_leds(address)), address)
                 else:
                     self.duel.window_closed(address)
             elif self._duelling and address in self.duel.players and payload.accepted:
@@ -709,7 +767,7 @@ class OpenCaster:
             self.manager.play_macro(macro, self.variables, address)
             steps = effects.macro_to_frames(macro, 512, self.variables)
         else:
-            steps = effects.success(self.wand_rgb(address))
+            steps = effects.success(self.wand_leds(address))
             self.manager.play(steps, address)
         if self._loop:      # when its last step (usually a fade out) starts: a steering glow takes over
             self._payoff_until[address] = self._loop.time() + sum(w for _f, w in steps) + 0.05

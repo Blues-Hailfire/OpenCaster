@@ -19,12 +19,19 @@ for every connected wand (its colour, nickname and battery) and any boxes;
   disconnect by hand stays disconnected until you restart.
 - **More wands:** **Scan**, pick a wand under *Found wands*, **Connect**.
   Every connected wand casts independently, each in its own stage.
-- **A wand's settings:** click its pill for its nickname, colour,
-  **Display mode**, **Calibrate…** and **Disconnect** (a disconnected wand isn't reconnected
-  automatically again).
+- **A wand's settings:** click its pill for its nickname, colour(s),
+  **Display mode**, **Calibrate…**, **Haptics…** and **Disconnect** (a disconnected wand isn't
+  reconnected automatically again).
+- **A different colour for each light** (in a wand's settings) gives the tip,
+  upper body, lower body and handle a colour of their own, used by all the
+  wand's own glows: connecting, casting, display mode, duel cues.  Spells keep
+  their original colours, and the app shows the wand in its main colour.
 - **Display mode** (per wand, in its settings; off by default): each time
   the wand connects, its body glows steadily in its colour until any of its
-  pads is pressed, then it behaves as usual.
+  pads is pressed, then it behaves as usual.  **Light the tip too** adds the tip.
+- **Haptics…** (in a wand's settings) tests its hardware: switch each of the four
+  lights on or off in its colour, and press **Vibrate** to buzz it for
+  0.1 to 2 s.  A cast takes the lights over; closing the menu turns them off.
 - **Boxes:** every box (`MCB-*`) found is connected too.
 
 ## Casting
@@ -91,7 +98,7 @@ picker and Colovaria's a **house** picker.
 | Control API | Shows the API address (configured in `settings.json`) |
 
 Core settings live in `settings.json` (shared with the headless runner and
-the API); per-wand colour, nickname and display mode in `wand_profiles.json`.
+the API); per-wand colours, nickname and display mode in `wand_profiles.json`.
 
 ## Calibration
 

@@ -9,7 +9,7 @@
   calibration
 - [Wizard's duel](duel.md) – quick-draw, clash, the Duelling Club and the NPC
   opponent
-- [Environment: the enchanted jack-o'-lantern](environment.md) – what every
+- [Environment: the enchanted jack-o'-lantern and Christmas tree](environment.md) – what every
   spell does to it, and steering it with Wingardium Leviosa
 - [Spell effects and media](media.md) – the media pack, which sound and video
   plays when, and the built-in wand animations

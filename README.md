@@ -21,7 +21,7 @@ three duel modes, with Duelling Club supporting up to 5 players.  (Yes, you
 can connect more than one wand.)  The Spellbook is back, sounds and videos
 included – setup (or the app's first start) downloads the media pack.
 I've also added a fun [environment mode](docs/environment.md): cast spells
-and blow up some pumpkins!  I highly recommend giving Wingardium Leviosa a
+and blow up some pumpkins, or a Christmas tree!  I highly recommend giving Wingardium Leviosa a
 go.
 
 What I could really use from all of you is to download the application and
@@ -130,7 +130,7 @@ they work on every platform PySide6 supports.
   mode and calibration
 - [Wizard's duel](docs/duel.md) – quick-draw, clash, the Duelling Club and
   the NPC opponent
-- [Environment: the enchanted jack-o'-lantern](docs/environment.md)
+- [Environment: the enchanted jack-o'-lantern and Christmas tree](docs/environment.md)
 - [Spell effects and media](docs/media.md) – the media pack and built-in wand
   animations
 - [Running headless](docs/command-line.md) and the [Control API](docs/api.md)

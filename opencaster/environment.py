@@ -48,6 +48,12 @@ class Outcome:
 
 @dataclass
 class Pumpkin:
+    """The jack-o'-lantern.  Other environments' centrepieces (see
+    opencaster.christmas) subclass it for the poses, bindings, shields and
+    moods, and replace the handlers for what differs."""
+    THING = "pumpkin"                   # what the outcome texts call it ...
+    NAME = "jack-o'-lantern"            # ... and its full name
+    FLOATS = "it"                       # what Wingardium Leviosa floats, as a pronoun
     contents: str = FIRE                # a fresh jack-o'-lantern has its candle lit
     fire_color: str = "orange"          # orange | green (Verdimillious)
     pose: str = UPRIGHT
@@ -95,6 +101,21 @@ class Pumpkin:
             return "Immobulus"
         return ""
 
+    @property
+    def floating(self) -> bool:
+        """Is Wingardium Leviosa holding something up?"""
+        return self.pose == LEVITATING
+
+    @property
+    def steerable(self) -> bool:
+        """... that a wand can move about?"""
+        return self.floating and not self.movable
+
+    def _elsewhere(self, key: str) -> str:
+        """What a spell acts on instead of the centrepiece ('' = nothing):
+        the centrepiece's shield, bindings and state don't matter to it."""
+        return ""
+
     def reset(self):
         clock, house, rng = self.clock, self.house_color, self.rng
         self.__init__()
@@ -129,14 +150,14 @@ class Pumpkin:
             self.drop_when_free = True
             return None
         self.pose = UPRIGHT
-        return Outcome("Wingardium Leviosa", "the charm ends and the pumpkin drops to the ground",
+        return Outcome("Wingardium Leviosa", f"the charm ends and the {self.THING} drops to the ground",
                        ("drop",))
 
     def cast(self, spell: str) -> Outcome:
         self.expire()
         key = spell_key(spell)
         self.history = (self.history + [spell])[-6:]
-        woke = self.mood == "asleep" and key != "thesleepingcharm"
+        woke = self.mood == "asleep" and key != "thesleepingcharm" and not self._elsewhere(key)
         if woke:
             self.mood = ""
         out = self._cast(spell, key)
@@ -150,14 +171,14 @@ class Pumpkin:
         element = element_of(spell)
         if not self.present and key not in ROOM:
             how = "vanished.  Accio or Finite" if self.pose == VANISHED else "flown off.  Accio"
-            return Outcome(spell, f"{spell} finds nothing – the jack-o'-lantern has {how} brings it back",
+            return Outcome(spell, f"{spell} finds nothing – the {self.NAME} has {how} brings it back",
                            ("fizzle",), blocked=True)
         if self.shield and element in ATTACKS and self.present:
             shield, self.shield = self.shield, ""
             return Outcome(spell, f"{SHIELD_NAMES[shield]} blocks {spell}", ("block",), blocked=True)
         if self.broken and key not in {"reparo", "evanesco", "finite", "scourgify"} | ROOM \
                 and element != "explosive":
-            return Outcome(spell, f"{spell} fizzles over the smashed pumpkin – Reparo would mend it",
+            return Outcome(spell, f"{spell} fizzles over the smashed {self.THING} – Reparo would mend it",
                            ("fizzle",), blocked=True)
         if element == LOCOMOTIVE and key not in ("araniaexumai", "ventus") and self.present \
                 and self.movable:
@@ -167,7 +188,7 @@ class Pumpkin:
         if handler:
             text, fx = handler(spell)
         else:
-            text, fx = f"{spell} sparkles over the pumpkin", ("sparkle",)
+            text, fx = f"{spell} sparkles over the {self.THING}", ("sparkle",)
         return Outcome(spell, text, tuple(fx))
 
     def _timed(self, attr: str, value: str, seconds: float):
@@ -182,7 +203,7 @@ class Pumpkin:
 
     def _knock_over(self, spell: str, verb: str, fx: str) -> tuple:
         if self.pose == FALLEN:
-            return f"{spell} rolls the fallen pumpkin", (fx,)
+            return f"{spell} rolls the fallen {self.THING}", (fx,)
         self.pose = FALLEN
         if self.mood == "alive":
             self.mood = ""
@@ -312,44 +333,44 @@ class Pumpkin:
         return f"{spell} {text}", ("bind",)
 
     def _incarcerous(self, spell):
-        return self._bind(spell, "ropes", "wraps the pumpkin in ropes")
+        return self._bind(spell, "ropes", f"wraps the {self.THING} in ropes")
 
     def _brachiabindo(self, spell):
-        return self._bind(spell, "cords", "binds the pumpkin with cords")
+        return self._bind(spell, "cords", f"binds the {self.THING} with cords")
 
     def _fulgari(self, spell):
-        return self._bind(spell, "cuffs", "snaps glowing cuffs around the pumpkin")
+        return self._bind(spell, "cuffs", f"snaps glowing cuffs around the {self.THING}")
 
     def _petrificustotalus(self, spell):
         self.stone = True
         if self.pose == LEVITATING:
             self.pose = UPRIGHT
-            text = f"{spell} turns the pumpkin to stone – it drops with a thud"
+            text = f"{spell} turns the {self.THING} to stone – it drops with a thud"
         else:
-            text = f"{spell} turns the pumpkin to stone"
+            text = f"{spell} turns the {self.THING} to stone"
         if self.mood not in ("", "asleep"):
             self.mood = ""
         return text, ("petrify",)
 
     def _immobulus(self, spell):
         self._timed("held", "frozen", HELD_S)
-        return f"{spell} freezes the pumpkin in place", ("freeze",)
+        return f"{spell} freezes the {self.THING} in place", ("freeze",)
 
     def _impedimenta(self, spell):
         self._timed("held", "slowed", HELD_S)
-        return f"{spell} slows everything around the pumpkin to a crawl", ("slow",)
+        return f"{spell} slows everything around the {self.THING} to a crawl", ("slow",)
 
     def _colloshoo(self, spell):
         self.stuck = True
         if self.pose == LEVITATING:
             self.pose = UPRIGHT
-            return f"{spell} pulls the pumpkin down and glues it to the ground", ("goo",)
-        return f"{spell} glues the pumpkin to the ground", ("goo",)
+            return f"{spell} pulls the {self.THING} down and glues it to the ground", ("goo",)
+        return f"{spell} glues the {self.THING} to the ground", ("goo",)
 
     def _stupefy(self, spell):
         if self.movable:
-            return f"{spell} hits the pumpkin – it shudders but {self.movable} hold it", ("zap",)
-        text, fx = self._knock_over(spell, "stuns the pumpkin – it keels over", "zap")
+            return f"{spell} hits the {self.THING} – it shudders but {self.movable} hold it", ("zap",)
+        text, fx = self._knock_over(spell, f"stuns the {self.THING} – it keels over", "zap")
         self._timed("mood", "stunned", MOOD_S)
         return text, fx
 
@@ -357,47 +378,47 @@ class Pumpkin:
 
     def _wingardiumleviosa(self, spell):
         if self.pose == LEVITATING:
-            return f"{spell} lifts the pumpkin a little higher", ("lift",)
+            return f"{spell} lifts the {self.THING} a little higher", ("lift",)
         righted = self.pose == FALLEN
         self.pose = LEVITATING
-        return (f"{spell} rights the pumpkin and floats it in the air" if righted
-                else f"{spell} floats the pumpkin into the air"), ("lift",)
+        return (f"{spell} rights the {self.THING} and floats it in the air" if righted
+                else f"{spell} floats the {self.THING} into the air"), ("lift",)
 
     def _accio(self, spell):
         if not self.present:
             self.pose, self.broken = UPRIGHT, False
-            return f"{spell} summons the jack-o'-lantern back", ("summon",)
+            return f"{spell} summons the {self.NAME} back", ("summon",)
         if self.broken:
             return f"{spell} gathers up the pieces", ("summon",)
         was = self.pose
         self.pose = UPRIGHT
-        return (f"{spell} pulls the pumpkin upright" if was == FALLEN
-                else f"{spell} pulls the pumpkin towards you"), ("summon",)
+        return (f"{spell} pulls the {self.THING} upright" if was == FALLEN
+                else f"{spell} pulls the {self.THING} towards you"), ("summon",)
 
     def _ascendio(self, spell):
         self.pose = UPRIGHT
-        return f"{spell} launches the pumpkin high into the air", ("launch",)
+        return f"{spell} launches the {self.THING} high into the air", ("launch",)
 
     def _flipendo(self, spell):
-        return self._knock_over(spell, "knocks the pumpkin over", "knock")
+        return self._knock_over(spell, f"knocks the {self.THING} over", "knock")
 
     def _theforcespell(self, spell):
-        return self._knock_over(spell, "slams into the pumpkin and topples it", "shock")
+        return self._knock_over(spell, f"slams into the {self.THING} and topples it", "shock")
 
     def _expelliarmus(self, spell):
         self.pose = GONE
         self.mood, self.held, self.shield = "", "", ""
         self._spill()
-        return f"{spell} sends the pumpkin spinning away", ("fling",)
+        return f"{spell} sends the {self.THING} spinning away", ("fling",)
 
     def _araniaexumai(self, spell):
-        return f"{spell} blasts the spiders away from the pumpkin", ("spiders",)
+        return f"{spell} blasts the spiders away from the {self.THING}", ("spiders",)
 
     def _piertotumlocomotor(self, spell):
         if self.pose == FALLEN:
             self.pose = UPRIGHT
         self._timed("mood", "alive", MOOD_S)
-        return f"{spell} brings the {'stone ' if self.stone else ''}jack-o'-lantern to life – it hops about", \
+        return f"{spell} brings the {'stone ' if self.stone else ''}{self.NAME} to life – it hops about", \
             ("hop",)
 
     def _ventus(self, spell):
@@ -412,19 +433,19 @@ class Pumpkin:
 
     def _protego(self, spell):
         self.shield = "protego"
-        return f"{spell} raises a shield around the pumpkin", ("shield",)
+        return f"{spell} raises a shield around the {self.THING}", ("shield",)
 
     def _salviohexia(self, spell):
         self.shield = "salvio"
-        return f"{spell} rings the pumpkin with protective runes", ("shield",)
+        return f"{spell} rings the {self.THING} with protective runes", ("shield",)
 
     def _expectopatronum(self, spell):
         self.shield = "patronus"
-        return f"{spell} – a silvery guardian circles the pumpkin", ("patronus",)
+        return f"{spell} – a silvery guardian circles the {self.THING}", ("patronus",)
 
     def _finite(self, spell):
         if self.pose == GONE:
-            return f"{spell} – the pumpkin has flown off; Accio brings it back", ("fizzle",)
+            return f"{spell} – the {self.THING} has flown off; Accio brings it back", ("fizzle",)
         ended = []
         if self.shield:
             ended.append("shield")
@@ -441,10 +462,10 @@ class Pumpkin:
             self.pose = UPRIGHT
         if self.pose == VANISHED:
             self.pose = UPRIGHT
-            return f"{spell} undoes the vanishing – the jack-o'-lantern reappears", ("finite", "summon")
+            return f"{spell} undoes the vanishing – the {self.NAME} reappears", ("finite", "summon")
         if not ended:
             return f"{spell} – there's nothing to undo", ("finite",)
-        return f"{spell} ends every spell on the pumpkin", ("finite",)
+        return f"{spell} ends every spell on the {self.THING}", ("finite",)
 
     # utility -------------------------------------------------------------------------
 
@@ -485,34 +506,34 @@ class Pumpkin:
 
     def _cantis(self, spell):
         self.music = "singing"
-        return f"{spell} – the jack-o'-lantern bursts into song", ("notes",)
+        return f"{spell} – the {self.NAME} bursts into song", ("notes",)
 
     def _quietus(self, spell):
         if self.music:
             self.music = "humming"
-            return f"{spell} quietens the pumpkin to a hum", ("hush",)
-        return f"{spell} – the pumpkin was quiet already", ("hush",)
+            return f"{spell} quietens the {self.THING} to a hum", ("hush",)
+        return f"{spell} – the {self.THING} was quiet already", ("hush",)
 
     def _silencio(self, spell):
         if self.music:
             self.music = ""
-            return f"{spell} silences the pumpkin", ("hush",)
-        return f"{spell} – the pumpkin was silent already", ("hush",)
+            return f"{spell} silences the {self.THING}", ("hush",)
+        return f"{spell} – the {self.THING} was silent already", ("hush",)
 
     def _colovaria(self, spell):
         house = self.house_color.upper() if self.house_color else None
         options = ([house] if house else []) + [c for c in COLOURS if c != house]
         current = options.index(self.tint) if self.tint in options else -1
         self.tint = options[(current + 1) % len(options)]
-        return f"{spell} changes the pumpkin's colour", ("recolour",)
+        return f"{spell} changes the {self.THING}'s colour", ("recolour",)
 
     def _confundo(self, spell):
         self._timed("mood", "dizzy", MOOD_S)
-        return f"{spell} leaves the pumpkin dizzy", ("dizzy",)
+        return f"{spell} leaves the {self.THING} dizzy", ("dizzy",)
 
     def _rictusempra(self, spell):
         self._timed("mood", "giggling", MOOD_S)
-        return f"{spell} – the pumpkin shakes with giggles", ("giggle",)
+        return f"{spell} – the {self.THING} shakes with giggles", ("giggle",)
 
     def _riddikulus(self, spell):
         self._timed("mood", "silly", MOOD_S)
@@ -520,11 +541,11 @@ class Pumpkin:
 
     def _thecheeringcharm(self, spell):
         self._timed("mood", "cheerful", MOOD_S)
-        return f"{spell} fills the pumpkin with good cheer", ("cheer",)
+        return f"{spell} fills the {self.THING} with good cheer", ("cheer",)
 
     def _thesleepingcharm(self, spell):
         self._timed("mood", "asleep", SLEEP_S)
-        return f"{spell} sends the pumpkin to sleep", ("sleep",)
+        return f"{spell} sends the {self.THING} to sleep", ("sleep",)
 
     def _evanesco(self, spell):
         if self.contents != EMPTY:
@@ -560,5 +581,5 @@ class Pumpkin:
     def _scourgify(self, spell):
         if self.soot or self.rune or self.stuck:
             self.soot, self.rune, self.stuck = 0.0, False, False
-            return f"{spell} scrubs the pumpkin clean", ("bubbles",)
+            return f"{spell} scrubs the {self.THING} clean", ("bubbles",)
         return f"{spell} – it's already spotless", ("bubbles",)

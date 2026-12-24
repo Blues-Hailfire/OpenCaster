@@ -7,8 +7,8 @@ one cancels the old, so effects never interleave.
 
 Animation rule: the tip (group 0) glows only for a successful cast – the
 spell's payoff (`success`, spellbook macros), what it leaves lit (the
-Wingardium steering `glow`, a clash's `locked_in`) – and for the connect
-`welcome`.  Every other cue lights the body (groups 1-3) with `_body`, which
+Wingardium steering `glow`, a clash's `locked_in`) – for the connect
+`welcome`, and for the display-mode glow of a wand set to include it.  Every other cue lights the body (groups 1-3) with `_body`, which
 also fades the tip out: a new effect doesn't reset LEDs it never sets, so a
 cue that merely skipped the tip would leave the last spell's glow on it.
 Direct control (`light`, `glow`, `solid` from the API/CLI) is exempt.
@@ -46,7 +46,8 @@ def _prefixed(frame: bytes, wait: float = 0.0) -> list:
     return [(p.EFFECT_PREFIX, 0.0), (frame, wait)]
 
 
-# Colours are (r, g, b) tuples.  Groups run 0..3 from tip to handle.
+# Colours are (r, g, b) tuples.  Groups run 0..3 from tip to handle.  Effects
+# that take a wand's colour (`rgb`) also take four of them, one per group.
 BLUE = (0, 0, 255)
 GOLD = (255, 180, 0)
 WHITE = (255, 255, 255)
@@ -54,13 +55,24 @@ TIP_TO_HANDLE = (0, 1, 2, 3)
 BODY = (1, 2, 3)                # every group but the tip
 
 
+def _per_group(rgb: tuple) -> tuple:
+    """One colour, or one per group → a colour for each of the four groups."""
+    return tuple(rgb) if isinstance(rgb[0], (tuple, list)) else (rgb,) * 4
+
+
 def _scale(rgb: tuple, k: float) -> tuple:
-    return tuple(max(0, min(255, int(c * k))) for c in rgb)
+    return tuple(tuple(max(0, min(255, int(c * k))) for c in col) for col in _per_group(rgb))
+
+
+def _all(rgb: tuple, ms: int) -> bytes:
+    """One frame: every group fades to its colour."""
+    return p.frame(*(p.changeled(g, *col, ms) for g, col in enumerate(_per_group(rgb))))
 
 
 def _body(rgb: tuple, ms: int, groups=BODY) -> bytes:
     """One frame: `groups` (body groups) fade to rgb, the tip fades out."""
-    return p.frame(p.changeled(0, 0, 0, 0, ms), *(p.changeled(g, *rgb, ms) for g in groups))
+    cols = _per_group(rgb)
+    return p.frame(p.changeled(0, 0, 0, 0, ms), *(p.changeled(g, *cols[g], ms) for g in groups))
 
 
 def _buzz_pulse(intensity: int, on_s: float, off_s: float = 0.0) -> list:
@@ -72,9 +84,9 @@ def _buzz_pulse(intensity: int, on_s: float, off_s: float = 0.0) -> list:
 
 
 def _wave(rgb: tuple, order=TIP_TO_HANDLE, fade_ms: int = 120, step_s: float = 0.06) -> list:
-    out = []
+    out, cols = [], _per_group(rgb)
     for g in order:
-        out += _prefixed(p.frame(p.changeled(g, *rgb, fade_ms)), step_s)
+        out += _prefixed(p.frame(p.changeled(g, *cols[g], fade_ms)), step_s)
     return out
 
 
@@ -85,7 +97,12 @@ def clear() -> Effect:
 
 def glow(r: int = 0, g: int = 0, b: int = 255, fade_ms: int = 2000) -> Effect:
     """Steady colour on the whole wand."""
-    return tuple(_prefixed(p.all_groups(r, g, b, fade_ms)))
+    return steady((r, g, b), fade_ms)
+
+
+def steady(rgb: tuple, fade_ms: int = 2000) -> Effect:
+    """`glow` in a wand's own colour or colours."""
+    return tuple(_prefixed(_all(rgb, fade_ms)))
 
 
 def breathe(rgb: tuple = BLUE, seconds: float = 9.0, period: float = 1.6) -> Effect:
@@ -105,9 +122,9 @@ def welcome(rgb: tuple = BLUE) -> Effect:
     whole wand glows in its colour and slowly fades out."""
     out = _wave(rgb, order=(3, 2, 1, 0), fade_ms=140, step_s=0.11)
     out += _prefixed(p.frame(p.changeled(0, *WHITE, 80)), 0.12)
-    out += _prefixed(p.frame(p.changeled(0, *rgb, 200)), 0.25)
+    out += _prefixed(p.frame(p.changeled(0, *_per_group(rgb)[0], 200)), 0.25)
     out += _buzz_pulse(100, 0.15, 0.25) + _buzz_pulse(100, 0.4, 0.25)
-    out += _prefixed(p.all_groups(*rgb, 300), 0.9)
+    out += _prefixed(_all(rgb, 300), 0.9)
     out.append((p.all_groups(0, 0, 0, 1200), 0.0))
     return tuple(out)
 
@@ -118,7 +135,7 @@ def success(rgb: tuple = GOLD) -> Effect:
     return tuple(
         _buzz_pulse(200, 0.12, 0.05)
         + _wave(rgb, fade_ms=120, step_s=0.07)
-        + [(p.EFFECT_PREFIX, 0.0), (p.all_groups(*rgb, 100), 0.15)]
+        + [(p.EFFECT_PREFIX, 0.0), (_all(rgb, 100), 0.15)]
         + _prefixed(p.all_groups(*WHITE, 150), 0.2)
         + [(p.all_groups(0, 0, 0, 600), 0.0)])
 
@@ -129,15 +146,16 @@ def fail() -> Effect:
                  + [(p.all_groups(0, 0, 0, 500), 0.0)])
 
 
-def display(rgb: tuple) -> Effect:
+def display(rgb: tuple, tip: bool = False) -> Effect:
     """Display mode: the body glows steadily in the wand's colour until its
-    pads are pressed (the tip stays dark)."""
-    return tuple(_prefixed(_body(rgb, 1000)))
+    pads are pressed.  The tip stays dark unless its owner asked for it."""
+    return tuple(_prefixed(_all(rgb, 1000) if tip else _body(rgb, 1000)))
 
 
-def color_preview(rgb: tuple) -> Effect:
-    """A wand's colour was changed: show it on the body for a moment."""
-    return tuple(_prefixed(_body(rgb, 250), 1.2) + [(p.all_groups(0, 0, 0, 250), 0.0)])
+def color_preview(rgb: tuple, tip: bool = False) -> Effect:
+    """A wand's colour was changed: show it on the body for a moment (and on
+    the tip, when each light's colour is being chosen)."""
+    return tuple(_prefixed(_all(rgb, 250) if tip else _body(rgb, 250), 1.2) + [(p.all_groups(0, 0, 0, 250), 0.0)])
 
 
 def solid(color: str) -> Effect:
@@ -165,7 +183,7 @@ def locked_in(rgb: tuple = BLUE) -> Effect:
     """Clash: spell chosen.  One buzz, then a steady half-bright glow in the
     player's own colour, which gives nothing away until the reveal."""
     return tuple(_buzz_pulse(150, 0.12, 0.05)
-                 + _prefixed(p.all_groups(*_scale(rgb, 0.5), 150), 2.5)
+                 + _prefixed(_all(_scale(rgb, 0.5), 150), 2.5)
                  + [(p.all_groups(0, 0, 0, 600), 0.0)])
 
 
@@ -198,6 +216,14 @@ def light(rgb: tuple, fade_ms: int = 300, hold_ms: int = 0, groups=range(4)) -> 
     if hold_ms:
         out.append((p.all_groups(0, 0, 0, fade_ms, groups=groups), 0.0))
     return tuple(out)
+
+
+def test_lights(rgb: tuple, groups) -> Effect:
+    """Hardware test: exactly these groups lit, the rest off.  One frame sets
+    all four, so toggling quickly (a new effect replaces the last) can't
+    leave a light in the wrong state."""
+    on, cols = set(groups), _per_group(rgb)
+    return tuple(_prefixed(p.frame(*(p.changeled(g, *(cols[g] if g in on else (0, 0, 0)), 80) for g in range(4)))))
 
 
 def vibrate(duration_ms: int) -> Effect:

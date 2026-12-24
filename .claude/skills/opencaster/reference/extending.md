@@ -52,6 +52,12 @@ a wand (window_open → trail events → cast), so engines never special-case it
   with prefs redirected to a temp QSettings (see the pattern in
   `examples/` – never touch the user's real prefs/progress).
 
+- Another **environment** (see `opencaster/christmas.py` and
+  `gui/christmas.py`): subclass `Pumpkin` (`THING`, `NAME`, the handlers that
+  differ) and `PumpkinScene` (geometry and palette attributes, `_paint_world`,
+  `_paint_body`, `_paint_details` …), then add it to `ENVIRONMENTS` in
+  `gui/environment_page.py`.
+
 ## A new spell
 - One SVG in `spells/`, a single `<path>` in a 200×200 viewBox, drawn in
   casting order (direction matters).  File name = spell name (matching the
@@ -59,12 +65,14 @@ a wand (window_open → trail events → cast), so engines never special-case it
 - Every new template can be confused with others: run
   `python -m opencaster.casting evaluate` before and after.
 - Give it an element in `opencaster/elements.py` if it should duel, and a
-  handler `_<spellkey>` in `opencaster/environment.py` (the test requires
+  handler `_<spellkey>` in `opencaster/environment.py`, and in
+  `opencaster/christmas.py` if a tree should react differently (the test requires
   every spell to have one).
 
 ## A new wand effect
 - **Tip rule:** only a successful cast (its payoff and what it leaves lit)
-  and the connect `welcome` may light the tip (group 0).  Any other cue
+  and the connect `welcome` may light the tip (group 0), plus display mode if
+  the wand's owner turned that on.  Any other cue
   uses `_body(rgb, ms)` – body groups lit *and* the tip faded out, because
   a new effect leaves LEDs it doesn't set as they were.
 - Add a function to `opencaster/wand/effects.py` built from proven

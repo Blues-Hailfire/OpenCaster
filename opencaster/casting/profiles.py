@@ -7,6 +7,8 @@ wand_profiles.json, keyed by upper-case MAC address:
                    "motion": {"tip_axis": [x, y, z], "gyro_bias": [x, y, z],
                               "params": {"flip_x": false}, ...}}}
 
+Also "color", "nickname", "led_colors" (four "#RRGGBB", tip to handle),
+"display_mode", "display_tip" and "auto_connect", set by opencaster.core.
 Unknown keys (e.g. legacy "calibration"/"tuning" blocks) are preserved.
 """
 

@@ -1,10 +1,13 @@
-# Environment: the enchanted jack-o'-lantern
+# Environment: the enchanted jack-o'-lantern and Christmas tree
 
 [← OpenCaster](../README.md) · [Documentation](README.md)
 
-**Environment** shows a jack-o'-lantern in a moonlit pumpkin patch, and
-every spell cast from any wand acts on it (the wand, sound and lighting
-effects play as usual).  The practice spell and cast labelling pause while
+**Environment** has two scenes, picked at the top right and remembered (the
+Christmas tree until you pick one):
+**The Jack-o'-Lantern** in a moonlit pumpkin patch and
+[**The Christmas Tree**](#the-christmas-tree) in your house's
+common room.  Every spell cast from any wand acts on the one shown (the wand,
+sound and lighting effects play as usual).  The practice spell and cast labelling pause while
 the page is open.
 
 It's drawn the way the original app's art is: flat silhouettes in a single
@@ -57,3 +60,54 @@ Cast Wingardium Leviosa again to pick it back up from where it lies.
 `opencaster/environment.py`; `opencaster/gui/pumpkin.py` draws them, and
 animates only while something moves (a lit candle flickers, so it keeps
 moving while the page is open).
+
+## The Christmas tree
+
+A decorated tree with presents under it, in the common room of the house
+chosen in Settings; the baubles take the house's colours and the banners show
+its animal (lion, badger, eagle or serpent).  With no house
+chosen it stands outside in a snowy village.
+
+| House | Its common room |
+|-------|-----------------|
+| Gryffindor | a tower room in scarlet and gold: hangings, squashy armchairs, bookshelves, snow at the window |
+| Hufflepuff | round and low, in honey-coloured wood and copper: a round door, hanging plants and cacti, round windows at grass level |
+| Ravenclaw | blue and bronze: arched windows with silks, a ceiling and carpet of stars, bookcases, a white marble statue |
+| Slytherin | a stone dungeon: green lamps on chains, a carved mantelpiece with skulls, leather seats, windows into the lake |
+
+Moods, bindings and shields work as they do on the jack-o'-lantern.  Spells
+that push things about move the presents instead of the tree, and in a common
+room Incendio, Aguamenti and Glacius go to the fireplace; the tree's shield
+and bindings don't stop either.  What differs:
+
+| Spells | On the Christmas tree |
+|--------|-----------------------|
+| Lumos | turns the fairy lights on, and the lamps if they're out; cast again, everything blazes |
+| Nox | turns the fairy lights off; cast again, the lamps go out and only the fire in the hearth glows |
+| Quietus · Finite | dims the fairy lights to a soft glow (a singing tree hums first) · puts their colour and brightness back |
+| Colovaria · Verdimillious · Flagrate | the fairy lights change colour, your house's first (with the lights off, the tree does) · all of them green · the star traced in fire |
+| Incendio | lights the fire in the hearth, makes it roar, or melts the ice off it |
+| Aguamenti · Ventus | put out the fire in the hearth |
+| Glacius | puts the fire out and freezes the fireplace over |
+| Meteolojinx | a snow cloud that settles on the branches; Ventus shakes the snow off |
+| Wingardium Leviosa | floats the presents, circling where you point your wand; they drop when the charm ends |
+| Ascendio · Flipendo, The Force Spell · Expelliarmus | launches the presents into the air · knocks them flying · sends them spinning out of the room |
+| Accio | gathers scattered or lost presents, brings back a missing tree, or summons another present (up to six) |
+| Alohomora, Aberto · Colloportus | open the presents · lock them |
+| Bombarda · Confringo · Expulso · Reducto · Finestra | blow it apart; **Reparo** mends it and hangs the decorations back up |
+| Stupefy | topples it, and the baubles go rolling; Accio stands it up |
+| Orchideous · Herbivicus | poinsettias round the tree · holly wound through the branches |
+| Riddikulus | a Santa hat |
+| Evanesco | vanishes the flames, then the baubles, then the tree |
+
+Outside in the snow there's no fireplace, so those three act on the tree:
+Incendio sets it ablaze (Aguamenti puts it out), Aguamenti shorts out the
+lights until Lumos, and Glacius covers it in snow and icicles.
+
+The lights join in with the tree: they chase round when it sings, pulse
+together when it's cheerful, flicker when it's dizzy or stunned, breathe
+slowly when it's asleep and turn icy when it's frozen.
+
+Its rules are in `opencaster/christmas.py` and its drawing in
+`opencaster/gui/christmas.py`; both build on the jack-o'-lantern's.  The
+rooms are in `opencaster/gui/common_rooms.py`.

@@ -3,14 +3,15 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QPushButton, QVBoxLayout)
+                               QLineEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .. import media_pack
 from ..settings import HOUSES
 from . import media_download
 from . import theme as T
+from .haptics import HapticsDialog
 from .media import VideoPanel
-from .widgets import ColorSwatch, section
+from .widgets import LIGHTS, ColorSwatch, section
 
 DEFAULT_BLUE = "#0000FF"
 
@@ -168,7 +169,7 @@ class SettingsDialog(QDialog):
 
 
 class WandDialog(QDialog):
-    """One wand: nickname, colour, display mode, calibration, disconnect."""
+    """One wand: nickname, colours, display mode, calibration, haptics test, disconnect."""
 
     def __init__(self, state, address: str, open_calibration, parent=None):
         super().__init__(parent)
@@ -207,20 +208,54 @@ class WandDialog(QDialog):
         crow.addWidget(default)
         crow.addStretch()
         grid.addLayout(crow, 1, 1)
+        self._leds = info.get("led_colors")      # the last choice, kept while switched off
+        self.per_light = QCheckBox("A different colour for each light")
+        self.per_light.setToolTip("Used by the wand's own glows.  Spells keep their own colours, and the\n"
+                                  "app still shows this wand in the colour above.")
+        self.per_light.setChecked(bool(self._leds))
+        grid.addWidget(self.per_light, 2, 1)
+        self.leds = QWidget()
+        lights = QGridLayout(self.leds)
+        lights.setContentsMargins(0, 0, 0, 0)
+        lights.setHorizontalSpacing(16)
+        self.led_swatches = []
+        for i, name in enumerate(LIGHTS):
+            swatch = ColorSwatch((self._leds or [self.color.color] * 4)[i], title=f"{name} colour")
+            swatch.picked.connect(self._send_leds)
+            caption = QLabel(name)
+            caption.setObjectName("Dim")
+            lights.addWidget(swatch, 0, i, Qt.AlignHCenter)
+            lights.addWidget(caption, 1, i, Qt.AlignHCenter)
+            self.led_swatches.append(swatch)
+        lights.setColumnStretch(len(LIGHTS), 1)
+        self.leds.setVisible(bool(self._leds))
+        self.per_light.toggled.connect(self._per_light_toggled)
+        grid.addWidget(self.leds, 3, 1)
         self.display = QCheckBox("Display mode")
         self.display.setChecked(bool(info.get("display_mode")))
         self.display.setToolTip("Each time this wand connects it glows in its colour "
                                 "until its pads are pressed")
         self.display.toggled.connect(lambda on: self.bridge.call("set_display_mode", address, on))
-        grid.addWidget(self.display, 2, 1)
+        grid.addWidget(self.display, 4, 1)
         display_hint = QLabel("Glows in its colour after connecting, until its pads are pressed.")
         display_hint.setObjectName("Dim")
-        grid.addWidget(display_hint, 3, 1)
+        grid.addWidget(display_hint, 5, 1)
+        self.display_tip = QCheckBox("Light the tip too")
+        self.display_tip.setToolTip("Display mode lights only the wand's body unless this is on")
+        self.display_tip.setChecked(bool(info.get("display_tip")))
+        self.display_tip.setEnabled(self.display.isChecked())
+        self.display.toggled.connect(self.display_tip.setEnabled)
+        self.display_tip.toggled.connect(lambda on: self.bridge.call("set_display_tip", address, on))
+        grid.addWidget(self.display_tip, 6, 1)
         lay.addLayout(grid)
 
         buttons = QHBoxLayout()
         cal = QPushButton("Calibrate…")
         cal.clicked.connect(lambda: (self.accept(), open_calibration(address)))
+        haptics = QPushButton("Haptics…")
+        haptics.setToolTip("Test this wand's lights and vibration")
+        haptics.setEnabled(bool(info.get("ready")))
+        haptics.clicked.connect(lambda: HapticsDialog(state, address, self).exec())
         disc = QPushButton("Disconnect")
         disc.setObjectName("Danger")
         disc.setStyleSheet(f"color: {T.RED};")
@@ -229,10 +264,26 @@ class WandDialog(QDialog):
         done.setObjectName("Primary")
         done.clicked.connect(self.accept)
         buttons.addWidget(cal)
+        buttons.addWidget(haptics)
         buttons.addWidget(disc)
         buttons.addStretch()
         buttons.addWidget(done)
         lay.addLayout(buttons)
+
+    def _per_light_toggled(self, on: bool):
+        if on:
+            for swatch, colour in zip(self.led_swatches, self._leds or [self.color.color] * 4):
+                swatch.set_color(colour)
+            self._send_leds()
+        else:
+            self.bridge.call("set_led_colors", self.address, None)
+        self.leds.setVisible(on)
+        self.layout().activate()
+        self.adjustSize()
+
+    def _send_leds(self, _colour=None):
+        self._leds = [s.color for s in self.led_swatches]
+        self.bridge.call("set_led_colors", self.address, self._leds)
 
     def _use_default(self):
         self.color.set_color(self.state.config.get("default_color", DEFAULT_BLUE))

@@ -123,6 +123,7 @@ loop thread.**
 | `cancel_duel()`, `skip_round()` | |
 | `set_wand_color(a, "#RRGGBB"\|None)`, `set_nickname(a, s)`, `set_default_color`, `set_house`, `set_patronus` | settings (persisted) |
 | `set_passive_mode(on)` | keep scanning, connect every wand in range (`settings.json`, off by default) |
+| `set_led_colors(a, [4 × "#RRGGBB"] or None)`, `set_display_tip(a, on)` | a colour per light, tip to handle (`wand_leds(a)` reads them as RGB) · display mode lights the tip too |
 | `set_display_mode(a, on)` | that wand glows in its colour from each connect until its pads are pressed (`wand_profiles.json`, off by default) |
 | `wand_info(a)`, `wand_list()`, `wand_label(a)`, `wand_color(a)` | queries |
 
@@ -165,7 +166,7 @@ status | light COLOR [--hold MS] | vibrate MS | effect NAME | spell NAME | liste
 - `opencaster.npc` – `NPC = "npc"`, `Npc(level, known, rng)` → `Move(react, draw, spell, fumble)`
   via `.race(spell) .clash() .attack() .counter(incoming) .retry(move)`; `gesture(outline, rng)`.
 - `opencaster.environment` – `Pumpkin` (the jack-o'-lantern): `cast(spell) -> Outcome(spell, text, fx, blocked)`,
-  `let_go()`, `expire()`, `next_expiry()`, state fields (`contents`, `pose`, …).
+  `let_go()`, `floating`, `steerable`, `expire()`, `next_expiry()`, state fields (`contents`, `pose`, …).
 - `opencaster.spellbook` – `Spellbook(media_dir)`: `.get(name) -> SpellInfo`
   (`colors`, `wand_macro()`, `sound()`, `video`, `pronunciation`, `difficulty`…);
   `Progress(path)`: `.count(name)`, `.record(name)`.  Without `media/` these are empty.

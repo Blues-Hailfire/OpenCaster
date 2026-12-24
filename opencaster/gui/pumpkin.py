@@ -175,9 +175,20 @@ def _stroked(path: QPainterPath, width: float) -> QPainterPath:
 
 
 class PumpkinScene(QWidget):
+    # What a subclass (another environment's centrepiece) changes: geometry and palettes
+    MODEL = Pumpkin
+    TOP_Y, PIVOT_Y, BODY_BOX = TOP_Y, PIVOT_Y, BODY_BOX
+    SHARDS, SCATTER = SHARDS, SCATTER
+    LEAF_COLOURS, PULP_COLOURS = LEAF_COLOURS, PULP_COLOURS
+    HOME_GRADE = NIGHT               # the scene's hue before any spell
+    FALLEN_POSE = (-0.75, 90.0)      # y (u) and angle once knocked over
+    HEADROOM = 5.6                   # steering stops this far (u) below the scene's top
+    RUNE_AT = (1.72, -1.75)          # Flagrate's sigil
+    HIP_X = 0.85                     # Piertotum Locomotor's legs
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.model = Pumpkin()
+        self.model = self.MODEL()
         self.fx = Particles()
         self.floaters: list = []         # [x, y, vx, vy, life, max, text, colour, px]
         self.spiders: list = []          # [x, y, vx, vy, life, phase]
@@ -192,8 +203,8 @@ class PumpkinScene(QWidget):
                   "hat": 0.0, "aura": 0.0, "held": 0.0, "legs": 0.0, "frost": 0.0}
         self._kind = {"contents": EMPTY, "bound": "", "shield": "", "weather": "rain", "held": ""}
         self._spawn: dict = {}           # periodic emitters: key → seconds until the next
-        self.grade = NIGHT               # the hue being faded to
-        self._grade_from = NIGHT
+        self.grade = self.HOME_GRADE               # the hue being faded to
+        self._grade_from = self.HOME_GRADE
         self._grade_t = -99.0
         self._world_levels = None        # (size, grey levels) of the backdrop
         self._backdrops: dict = {}       # grade → QPixmap (the current one and the one fading out)
@@ -241,7 +252,7 @@ class PumpkinScene(QWidget):
         self.spiders.clear()
         self.cues.clear()
         self.caption = ("", "")
-        self._set_grade(NIGHT)
+        self._set_grade(self.HOME_GRADE)
         self._schedule_expiry()
         self.animator.kick()
         self.update()
@@ -260,7 +271,7 @@ class PumpkinScene(QWidget):
         reach = max(0.0, self.width() / (2 * u) - 2.6)
         x0, y0 = self._steer_from
         self.steer = (max(-reach, min(reach, x0 + right / STEER_DEG)),
-                      max(5.6 - floor / u, min(1.15, y0 - up / STEER_DEG)))
+                      max(self.HEADROOM - floor / u, min(1.15, y0 - up / STEER_DEG)))
         self.animator.kick()
 
     def stop_steer(self):
@@ -311,7 +322,7 @@ class PumpkinScene(QWidget):
 
     def fizzle(self):
         self._sync_geometry()
-        u, top = self._u, self._world(0, TOP_Y)
+        u, top = self._u, self._world(0, self.TOP_Y)
         self.fx.burst(top.x(), top.y(), ["#8a8aa0", "#c9c9d6"], n=18, speed=u * 2.2, life=0.7,
                       size=2.2, gravity=-u * 0.5)
         self.animator.kick()
@@ -349,7 +360,7 @@ class PumpkinScene(QWidget):
 
     def _cue(self, cue: str, before: dict):
         u = self._u
-        top, mid, foot = self._world(0, TOP_Y), self._world(0, PIVOT_Y), self._world(0, 0)
+        top, mid, foot = self._world(0, self.TOP_Y), self._world(0, self.PIVOT_Y), self._world(0, 0)
         if cue in CUE_S:
             self.cues.append([cue, self.t, dict(before)])
         burst = lambda at, cols, n=60, sp=3.0, life=1.1, size=3.0, g=1.0: self.fx.burst(
@@ -370,7 +381,7 @@ class PumpkinScene(QWidget):
             burst(mid, ["#ffd34d", "#ff7a2f", "#ffffff", "#ff3b1f"], 140, 5.5, 1.3, 3.4, 2.0)
             self._rise(mid, ["#4a4757", "#6b6878"], 24, 1.2, 3.0)
         elif cue == "shatter":
-            burst(mid, list(PULP_COLOURS), 70, 3.5, 1.4, 2.8, 4.0)
+            burst(mid, list(self.PULP_COLOURS), 70, 3.5, 1.4, 2.8, 4.0)
         elif cue == "bind":
             col = {"ropes": "#c48a4f", "cords": "#e16a78", "cuffs": "#fff3c4"}.get(self.model.bound, T.GOLD)
             burst(mid, [col, "#ffffff"], 40, 2.4, 0.8, 2.4, 0.0)
@@ -379,7 +390,7 @@ class PumpkinScene(QWidget):
         elif cue == "goo":
             burst(foot, ["#b6e35a", "#7fbf2a", "#e2ff9a"], 40, 2.0, 0.8, 3.0, 4.0)
         elif cue == "rune":
-            burst(self._world(1.72, -1.75), ["#ff7a2f", "#ffd36e"], 40, 1.8, 0.8, 2.2, -0.5)
+            burst(self._world(*self.RUNE_AT), ["#ff7a2f", "#ffd36e"], 40, 1.8, 0.8, 2.2, -0.5)
         elif cue in ("shield", "patronus"):
             burst(mid, ["#bfe6ff", "#ffffff", "#dff3ff"] if cue == "patronus" else
                   ["#8fd0ff", "#ffffff", T.GOLD], 60, 3.0, 1.0, 2.4, 0.0)
@@ -402,7 +413,7 @@ class PumpkinScene(QWidget):
                 leaf = random.random() < 0.4
                 self.fx.items.append([mid.x() - random.uniform(4, 6) * u, y, u * random.uniform(8, 12),
                                       random.uniform(-0.3, 0.3) * u, ttl, ttl,
-                                      QColor(random.choice(LEAF_COLOURS) if leaf else "#dfe8ff"),
+                                      QColor(random.choice(self.LEAF_COLOURS) if leaf else "#dfe8ff"),
                                       random.uniform(2.5, 4.0) if leaf else random.uniform(1.0, 2.0), 0.0])
         elif cue == "petals":
             burst(top, ["#ff8fb3", "#ffd1e0", "#c9a6ff", "#ffffff"], 50, 3.0, 2.0, 2.6, 0.6)
@@ -559,9 +570,9 @@ class PumpkinScene(QWidget):
                 x += math.sin(k * 50) * 0.12 * (1 - k)
         xf = QTransform()
         xf.translate(cx + x * u, floor + y * u)
-        xf.translate(0, PIVOT_Y * u)
+        xf.translate(0, self.PIVOT_Y * u)
         xf.rotate(angle)
-        xf.translate(0, -PIVOT_Y * u)
+        xf.translate(0, -self.PIVOT_Y * u)
         xf.scale(sx * scale, sy * scale)
         return xf
 
@@ -577,9 +588,9 @@ class PumpkinScene(QWidget):
         return {
             "x": 7.5 if m.pose == GONE else afloat[0],
             "y": (-1.3 + afloat[1] if m.pose == LEVITATING else
-                  -0.75 if m.pose == FALLEN else
+                  self.FALLEN_POSE[0] if m.pose == FALLEN else
                   -0.45 if m.mood == "alive" else 0.0),
-            "angle": 90.0 if m.pose == FALLEN else 0.0,       # rolled onto its side
+            "angle": self.FALLEN_POSE[1] if m.pose == FALLEN else 0.0,       # rolled onto its side
             "alpha": 0.0 if m.pose == VANISHED else 1.0,
             "broken": 1.0 if m.broken else 0.0,
             "seal": 1.0 if m.sealed else 0.0,
@@ -638,7 +649,7 @@ class PumpkinScene(QWidget):
             self.fx.items.append([foot.x() + side * random.uniform(0.6, 2.2) * u, foot.y(),
                                   side * u * random.uniform(1.0, 3.5) * k, -u * random.uniform(0.2, 1.1) * k,
                                   ttl, ttl, QColor(random.choice(dust)), random.uniform(2.0, 4.5), u * 2.5])
-        top = self._world(0, TOP_Y)
+        top = self._world(0, self.TOP_Y)
         if m.contents == WATER and k > 0.3:
             self._fountain(top, ["#59b7ff", "#9fd8ff", "#ffffff"], int(20 * k), 2.2, 5.0)
         elif m.contents == FIRE and k > 0.3:
@@ -690,12 +701,16 @@ class PumpkinScene(QWidget):
                 keep.append(s)
         self.spiders = keep
         self._periodic(dt)
-        ambient = (m.present and (m.contents in (FIRE, WATER) or m.pose == LEVITATING or bool(m.mood)
-                                  or bool(m.music) or bool(m.shield) or m.rune or m.bound == "cuffs"
-                                  or m.held == "slowed")) or bool(m.weather) or m.light == "lit"
         caption = self.t - self._caption_t < 7.0
-        return moving or ambient or caption or bool(self.cues or self.fx.active or self.floaters
+        return moving or self._ambient() or caption or bool(self.cues or self.fx.active or self.floaters
                                                     or self.spiders)
+
+    def _ambient(self) -> bool:
+        """Does anything move on its own, with no spell playing?"""
+        m = self.model
+        return (m.present and (m.contents in (FIRE, WATER) or m.pose == LEVITATING or bool(m.mood)
+                               or bool(m.music) or bool(m.shield) or m.rune or m.bound == "cuffs"
+                               or m.held == "slowed")) or bool(m.weather) or m.light == "lit"
 
     def _periodic(self, dt: float):
         """Ongoing emitters: music notes, Zs, hearts, embers, drips."""
@@ -703,7 +718,7 @@ class PumpkinScene(QWidget):
         if not m.present or m.broken:
             self._spawn.clear()
             return
-        top = self._world(0, TOP_Y)
+        top = self._world(0, self.TOP_Y)
         wanted = {}
         if m.music:
             wanted["note"] = 0.45 if m.music == "singing" else 1.1
@@ -737,7 +752,7 @@ class PumpkinScene(QWidget):
                     self._float(top, "ha", "#ffd36e", 13)
                 elif key == "ember":
                     col = "#9dff9d" if m.fire_color == "green" else random.choice(("#ffd36e", "#ff7a2f"))
-                    at = self._world(random.uniform(-0.9, 0.9), TOP_Y + 0.25)
+                    at = self._world(random.uniform(-0.9, 0.9), self.TOP_Y + 0.25)
                     ttl = random.uniform(0.8, 1.4)
                     self.fx.items.append([at.x(), at.y(), random.uniform(-0.3, 0.3) * u,
                                           -u * random.uniform(1.2, 2.2), ttl, ttl, QColor(col),
@@ -1011,15 +1026,14 @@ class PumpkinScene(QWidget):
             path.addEllipse(QPointF(x * u, y * u), rx * u, ry * u)
         return path.simplified()
 
-    @staticmethod
-    def _seam(u: float) -> QPainterPath:
+    def _seam(self, u: float) -> QPainterPath:
         """The zigzag cut of the lid, across the front of the top."""
         path = QPainterPath()
         n = 13
         for i in range(n):
             a = math.pi * (1 - i / (n - 1))
             r = 0.05 if i % 2 else -0.04
-            pt = QPointF(math.cos(a) * 1.05 * u, (TOP_Y + math.sin(a) * 0.3 + r) * u)
+            pt = QPointF(math.cos(a) * 1.05 * u, (self.TOP_Y + math.sin(a) * 0.3 + r) * u)
             if i == 0:
                 path.moveTo(pt)
             else:
@@ -1031,7 +1045,7 @@ class PumpkinScene(QWidget):
         key = (round(u, 1), round(self.v["frost"], 1), round(m.soot, 2), m.stone)
         dpr = self.devicePixelRatioF()
         if self._body_levels is None or self._body_levels[0] != key:
-            bx, by, bw, bh = BODY_BOX
+            bx, by, bw, bh = self.BODY_BOX
             img = _grey_canvas(bw * u, bh * u, dpr)
             p = QPainter(img)
             p.setRenderHint(QPainter.Antialiasing)
@@ -1194,8 +1208,8 @@ class PumpkinScene(QWidget):
         return self._faces[key]
 
     def _paint_pumpkin(self, p: QPainter, u: float):
-        m, v, ct = self.model, self.v, self.ct
-        origin = QPointF(BODY_BOX[0] * u, BODY_BOX[1] * u)
+        v, ct = self.v, self.ct
+        origin = QPointF(self.BODY_BOX[0] * u, self.BODY_BOX[1] * u)
         if v["aura"] > 0.01:
             g = QRadialGradient(QPointF(0, -1.7 * u), 3.6 * u)
             g.setColorAt(0, T.qcolor(T.GOLD, 0.35 * v["aura"]))
@@ -1204,7 +1218,7 @@ class PumpkinScene(QWidget):
             p.setBrush(g)
             p.drawEllipse(QPointF(0, -1.7 * u), 3.6 * u, 3.6 * u)
         if self._steering:                     # the charm's glow round it, as on the wand
-            c = QPointF(0, PIVOT_Y * u)
+            c = QPointF(0, self.PIVOT_Y * u)
             g = QRadialGradient(c, 3.6 * u)
             g.setColorAt(0, T.qcolor(self.steer_color, 0.75))
             g.setColorAt(0.6, T.qcolor(self.steer_color, 0.25))
@@ -1231,6 +1245,11 @@ class PumpkinScene(QWidget):
             p.setOpacity(p.opacity() * (1 - k))
             p.drawImage(origin, self._body_image(u, self._grade_from))
             p.setOpacity(self.v["alpha"])
+        self._paint_details(p, u)
+
+    def _paint_details(self, p: QPainter, u: float):
+        """Everything drawn over the whole (unbroken) body, back to front."""
+        m, v, ct = self.model, self.v, self.ct
         self._paint_face(p, u)
         if v["fire"] > 0.01:
             self._paint_glow(p, u, v["fire"])
@@ -1251,7 +1270,7 @@ class PumpkinScene(QWidget):
         if m.mood in ("dizzy", "stunned"):
             for i in range(3):
                 a = self.t * 3 + i * 2.094
-                draw_star(p, QPointF(math.cos(a) * 1.0 * u, (TOP_Y - 1.4) * u + math.sin(a) * 0.25 * u),
+                draw_star(p, QPointF(math.cos(a) * 1.0 * u, (self.TOP_Y - 1.4) * u + math.sin(a) * 0.25 * u),
                           0.17 * u)
         if v["shield"] > 0.01:
             self._paint_shield(p, u, self._kind["shield"], v["shield"])
@@ -1347,10 +1366,14 @@ class PumpkinScene(QWidget):
             p.drawPath(self._seam(u))
         p.restore()
 
+    def _shard_holes(self, u: float) -> list:
+        """Holes that show in the smashed pieces."""
+        return [hole for hole, _inner in self._face(u)]
+
     def _paint_shards(self, p: QPainter, u: float, img: QImage, origin: QPointF, k: float):
         e = 1 - (1 - k) ** 3
-        face = [hole for hole, _inner in self._face(u)]
-        for poly, (dx, dy, rot, shrink) in zip(SHARDS, SCATTER):
+        face = self._shard_holes(u)
+        for poly, (dx, dy, rot, shrink) in zip(self.SHARDS, self.SCATTER):
             pts = [QPointF(x * u, y * u) for x, y in poly]
             c = QPointF(sum(q.x() for q in pts) / len(pts), sum(q.y() for q in pts) / len(pts))
             p.save()
@@ -1370,7 +1393,7 @@ class PumpkinScene(QWidget):
             p.setPen(Qt.NoPen)
             for _ in range(26):
                 at = QPointF(rng.uniform(-2.6, 2.6) * u, rng.uniform(-0.15, 0.1) * u)
-                p.setBrush(T.qcolor(rng.choice(PULP_COLOURS), (e - 0.5) * 2))
+                p.setBrush(T.qcolor(rng.choice(self.PULP_COLOURS), (e - 0.5) * 2))
                 p.drawEllipse(at, rng.uniform(0.04, 0.09) * u, rng.uniform(0.025, 0.05) * u)
 
     def _paint_icicles(self, p: QPainter, u: float, k: float):
@@ -1379,7 +1402,7 @@ class PumpkinScene(QWidget):
         p.setBrush(T.qcolor("#e8f8ff", 0.9 * k))
         for i in range(11):                           # under the lid's cut
             a = math.pi * (0.08 + 0.84 * i / 10)
-            x, y = -math.cos(a) * 1.05 * u, (TOP_Y + math.sin(a) * 0.3 + 0.04) * u
+            x, y = -math.cos(a) * 1.05 * u, (self.TOP_Y + math.sin(a) * 0.3 + 0.04) * u
             ln = rng.uniform(0.15, 0.4) * u * k
             p.drawPolygon(QPolygonF([QPointF(x - 0.05 * u, y), QPointF(x + 0.05 * u, y), QPointF(x, y + ln)]))
         for x in (-1.25, -0.8, -0.3, 0.75, 1.2):      # and the grin
@@ -1389,7 +1412,7 @@ class PumpkinScene(QWidget):
                                      QPointF(x * u, y + ln)]))
 
     def _paint_flowers(self, p: QPainter, u: float, ct: float, k: float):
-        ry = (TOP_Y - 0.1) * u
+        ry = (self.TOP_Y - 0.1) * u
         heads = ((-1.1, -1.0), (-0.6, -1.5), (0.0, -1.75), (0.55, -1.45), (1.1, -0.95), (-0.3, -1.1),
                  (0.35, -0.9))
         for i, (hx, hy) in enumerate(heads):
@@ -1461,17 +1484,14 @@ class PumpkinScene(QWidget):
                     p.setBrush(QColor("#ff8a24"))
                     p.drawEllipse(at, 0.05 * u, 0.05 * u)
 
-    def _paint_bindings(self, p: QPainter, u: float, kind: str, k: float):
+    @staticmethod
+    def _cuff_rects(u: float) -> tuple:
+        return (QRectF(-2.2 * u, -2.6 * u, 4.4 * u, 0.7 * u), QRectF(-2.0 * u, -1.15 * u, 4.0 * u, 0.6 * u))
+
+    @staticmethod
+    def _bands(u: float) -> list:
+        """The paths ropes and cords take round the body."""
         P = lambda x, y: QPointF(x * u, y * u)
-        if kind == "cuffs":
-            pulse = 0.75 + 0.25 * math.sin(self.t * 4)
-            for rect in (QRectF(-2.2 * u, -2.6 * u, 4.4 * u, 0.7 * u), QRectF(-2.0 * u, -1.15 * u, 4.0 * u, 0.6 * u)):
-                p.setBrush(Qt.NoBrush)
-                p.setPen(QPen(T.qcolor(T.GOLD, 0.3 * k * pulse), 0.35 * u, Qt.SolidLine, Qt.RoundCap))
-                p.drawArc(rect, 180 * 16, 180 * 16)
-                p.setPen(QPen(T.qcolor("#fff3c4", 0.95 * k), 0.08 * u, Qt.SolidLine, Qt.RoundCap))
-                p.drawArc(rect, 180 * 16, 180 * 16)
-            return
         bands = []
         b = QPainterPath(P(-2.3, -2.4))
         b.cubicTo(P(-0.9, -2.3), P(0.9, -1.0), P(2.25, -0.85))
@@ -1482,9 +1502,21 @@ class PumpkinScene(QWidget):
         b = QPainterPath(P(-0.42, -3.12))
         b.cubicTo(P(-0.3, -2.95), P(0.3, -2.95), P(0.44, -3.1))
         bands.append(b)
+        return bands
+
+    def _paint_bindings(self, p: QPainter, u: float, kind: str, k: float):
+        if kind == "cuffs":
+            pulse = 0.75 + 0.25 * math.sin(self.t * 4)
+            for rect in self._cuff_rects(u):
+                p.setBrush(Qt.NoBrush)
+                p.setPen(QPen(T.qcolor(T.GOLD, 0.3 * k * pulse), 0.35 * u, Qt.SolidLine, Qt.RoundCap))
+                p.drawArc(rect, 180 * 16, 180 * 16)
+                p.setPen(QPen(T.qcolor("#fff3c4", 0.95 * k), 0.08 * u, Qt.SolidLine, Qt.RoundCap))
+                p.drawArc(rect, 180 * 16, 180 * 16)
+            return
         width, base, dark, hi = (0.2, "#8b5a2b", "#5e3a17", "#c48a4f") if kind == "ropes" else \
             (0.11, "#b03a48", "#7a1f2b", "#e16a78")
-        for path in bands:
+        for path in self._bands(u):
             p.setBrush(Qt.NoBrush)
             p.setPen(QPen(T.qcolor(base, k), width * u, Qt.SolidLine, Qt.RoundCap))
             p.drawPath(path)
@@ -1513,7 +1545,7 @@ class PumpkinScene(QWidget):
         p.drawEllipse(QPointF(lock.x(), lock.y() - 0.04 * u), 0.05 * u, 0.06 * u)
 
     def _paint_rune(self, p: QPainter, u: float, k: float):
-        c, r = QPointF(1.72 * u, -1.75 * u), 0.28 * u
+        c, r = QPointF(self.RUNE_AT[0] * u, self.RUNE_AT[1] * u), 0.28 * u
         pulse = 0.7 + 0.3 * math.sin(self.t * 3)
         pts = [c + QPointF(math.sin(i * 2.513) * r, -math.cos(i * 2.513) * r) for i in range(6)]
         for width, col, alpha in ((0.2, "#ff7a2f", 0.35 * pulse), (0.05, "#ffe08a", 1.0)):
@@ -1523,7 +1555,7 @@ class PumpkinScene(QWidget):
             p.drawPolyline(QPolygonF(pts))
 
     def _paint_hat(self, p: QPainter, u: float, k: float):
-        base_y = (TOP_Y - 0.2) * u
+        base_y = (self.TOP_Y - 0.2) * u
         tri = QPolygonF([QPointF(-0.6 * u, base_y), QPointF(0.6 * u, base_y),
                          QPointF(0.15 * u, base_y - 1.5 * u * k)])
         clip = QPainterPath()
@@ -1544,8 +1576,8 @@ class PumpkinScene(QWidget):
         p.setPen(QPen(QColor("#2f7d3d"), 0.12 * u, Qt.SolidLine, Qt.RoundCap))
         for side, phase in ((-1, 0.0), (1, math.pi)):
             swing = math.sin(ct * 11 + phase) * 0.18 * u
-            hip = QPointF(side * 0.85 * u, -0.1 * u)
-            foot = QPointF(side * 0.95 * u + swing, 0.45 * u * k)
+            hip = QPointF(side * self.HIP_X * u, -0.1 * u)
+            foot = QPointF(side * (self.HIP_X + 0.1) * u + swing, 0.45 * u * k)
             p.drawLine(hip, foot)
             p.setBrush(QColor("#3ea552"))
             p.drawEllipse(foot + QPointF(side * 0.08 * u, 0), 0.18 * u, 0.08 * u)
@@ -1602,7 +1634,7 @@ class PumpkinScene(QWidget):
         v = self.v
         floor += self._ground(v["x"]) * u            # the patch under wherever it is
         if v["alpha"] > 0.01 and v["x"] < 7.4:     # contact shadow, smaller as it rises
-            lift = max(0.0, -v["y"] - (0.75 if self.model.pose == FALLEN else 0.0))
+            lift = max(0.0, -v["y"] - (-self.FALLEN_POSE[0] if self.model.pose == FALLEN else 0.0))
             k = max(0.25, 1 - lift / 5)
             sx = cx + v["x"] * u
             g = QRadialGradient(QPointF(sx, floor), 2.6 * u * k)
@@ -1631,7 +1663,7 @@ class PumpkinScene(QWidget):
         v = self.v
         if v["weather"] > 0.01:
             self._paint_weather(p, u, cx, floor, v["weather"])
-        mid = self._world(0, PIVOT_Y)
+        mid = self._world(0, self.PIVOT_Y)
         for name, start, data in self.cues:
             k = (self.t - start) / CUE_S[name]
             if name in ("finite", "shock", "block", "freeze"):

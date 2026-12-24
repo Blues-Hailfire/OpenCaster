@@ -157,6 +157,10 @@ class FlowLayout(QLayout):
                 it.widget().deleteLater()
 
 
+# The wand's LED groups 0..3
+LIGHTS = ("Tip", "Upper body", "Lower body", "Handle")
+
+
 # ── Status widgets ─────────────────────────────────────────────────────────────
 
 class SensorPads(QWidget):
@@ -277,7 +281,7 @@ class ConnectionPill(QFrame):
             lay.addWidget(w)
         if address:
             self.setCursor(Qt.PointingHandCursor)
-            self.setToolTip("Wand settings: nickname, colour, calibration, disconnect")
+            self.setToolTip("Wand settings: nickname, colour, calibration, haptics test, disconnect")
 
     def mouseReleaseEvent(self, e):
         if self.address and e.button() == Qt.LeftButton:

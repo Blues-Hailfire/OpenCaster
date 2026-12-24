@@ -132,6 +132,10 @@ class AppState(QObject):
     def wand_color(self, address: str) -> str:
         return self.wands.get(address, {}).get("color") or self.config.get("default_color", "#0000FF")
 
+    def led_colors(self, address: str) -> list:
+        """The colour of each light, tip to handle."""
+        return self.wands.get(address, {}).get("led_colors") or [self.wand_color(address)] * 4
+
     def connected_wands(self) -> list:
         return [a for a, w in self.wands.items() if w.get("connected")]
 

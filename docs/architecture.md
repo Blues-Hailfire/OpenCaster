@@ -50,10 +50,10 @@ BLE ──▶ opencaster.wand ──notify──▶ opencaster.casting ──cas
 | `opencaster/duel.py` | Duel rules: quick-draw, clash and Duelling Club |
 | `opencaster/npc.py` | The NPC opponent: skill levels, what it casts and how long it takes (pure logic; the core plays it) |
 | `opencaster/elements.py` | Spell elements and who beats whom (clash duel, jack-o'-lantern shields) |
-| `opencaster/environment.py` | The enchanted jack-o'-lantern's rules (pure logic) |
+| `opencaster/environment.py`, `christmas.py` | The enchanted jack-o'-lantern's and Christmas tree's rules (pure logic) |
 | `opencaster/api/` | Control API: `server.py` (HTTP + SSE), `client.py` (stdlib client), `__main__.py` CLI |
 | `opencaster/core.py` | Wires the wands to casting, effects, duels and the API; `python -m opencaster` runs it headless |
-| `opencaster/gui/` | PySide6 interface: cast page (a stage per wand), spellbook, duel (quick-draw, clash and Duelling Club; `elements.py` wheel and legend), environment (`pumpkin.py` scene), settings, calibration; `assets/` holds the logo and app icon |
+| `opencaster/gui/` | PySide6 interface: cast page (a stage per wand), spellbook, duel (quick-draw, clash and Duelling Club; `elements.py` wheel and legend), environment (`pumpkin.py` and `christmas.py` scenes, `common_rooms.py` backdrops, `mascots.py` house animals), settings, calibration, `haptics.py` (lights and vibration test); `assets/` holds the logo and app icon |
 | `tools/` | Spell authoring: `spell_editor.py`, `gesture_png_to_svg.py`, `gesture_waypoints.json` |
 | `spells/` | Spell templates (52 SVGs, used for recognition and the trail guide) |
 | `spells/icons/` | Original gesture PNGs by eigger (MIT), shown on spell cards |

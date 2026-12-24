@@ -230,7 +230,7 @@ class MainWindow(QMainWindow):
         self.nav.button(i).setChecked(True)
         was = self.pages.currentIndex()
         self.pages.setCurrentIndex(i)
-        if (was == ENVIRONMENT) != (i == ENVIRONMENT):     # the jack-o'-lantern takes any spell
+        if (was == ENVIRONMENT) != (i == ENVIRONMENT):     # its scenes take any spell
             self.bridge.call("set_free_cast", i == ENVIRONMENT)
 
     def _on_page(self, i: int) -> bool:
