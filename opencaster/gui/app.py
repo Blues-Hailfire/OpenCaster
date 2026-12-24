@@ -6,15 +6,17 @@ to the pages.  Nothing in the GUI polls.
 
 import ctypes
 import logging
+import logging.handlers
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QByteArray, QPointF, Qt, QTimer, QUrl
+from PySide6.QtCore import QByteArray, QLockFile, QPointF, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QHBoxLayout, QLabel,
-                               QMainWindow, QPushButton, QStackedWidget, QVBoxLayout)
+                               QMainWindow, QMessageBox, QPushButton, QStackedWidget, QVBoxLayout)
 
 from ..core import OpenCaster
 from ..npc import NPC
@@ -37,6 +39,9 @@ WAND_EVENTS = {"pads", "window_open", "trail", "tap", "timeout", "cast", "blocke
 CAST, SPELLBOOK, DUEL, ENVIRONMENT = 0, 1, 2, 3
 SUPPORT_URL = "https://www.buymeacoffee.com/hailfire"
 ASSETS = Path(__file__).parent / "assets"
+IMU_RATE_LOG_S = 10.0       # log each wand's IMU packet rate this often (healthy: ~12/s)
+
+log = logging.getLogger(__name__)
 
 
 def _svg_pixmap(name: str, size: int, dpr: float = 1.0, recolor=()) -> Optional[QPixmap]:
@@ -116,6 +121,9 @@ class MainWindow(QMainWindow):
         self._found: dict = {}          # address → name of wands seen by scans
         self._calibration = None
         self._scanning = False
+        self._imu_pkts: dict = {}       # address → IMU packets since the last rate log
+        self._imu_since = time.monotonic()
+        self._pads: dict = {}           # address → last pad mask (logged on change)
         self.setWindowTitle("OpenCaster")
         self.setWindowIcon(app_icon())
         self.resize(1400, 860)
@@ -297,6 +305,9 @@ class MainWindow(QMainWindow):
     # ── core events ───────────────────────────────────────────────────────────
 
     def _on_event(self, name: str, args: tuple):
+        if name == "pads" and self._pads.get(args[0]) != args[1]:
+            self._pads[args[0]] = args[1]
+            log.info("%s pads %s", self.state.wand_label(args[0]), format(args[1], "04b"))
         handler = getattr(self, f"_ev_{name}", None)
         if handler:
             handler(*args)
@@ -362,6 +373,15 @@ class MainWindow(QMainWindow):
 
     def _ev_imu(self, address, sample):
         self.cast_page.on_imu(address, sample)
+        self._imu_pkts[address] = self._imu_pkts.get(address, 0) + 1
+        dt = time.monotonic() - self._imu_since
+        if dt >= IMU_RATE_LOG_S:
+            # wands that sent nothing show 0.0, so a stalled stream stands out
+            rates = {a: self._imu_pkts.get(a, 0) / dt for a in self.state.connected_wands()}
+            log.info("IMU packets/s: %s", ", ".join(
+                f"{self.state.wand_label(a)} {r:.1f}" for a, r in rates.items()))
+            self._imu_pkts.clear()
+            self._imu_since = time.monotonic()
 
     def _ev_log(self, info, event):
         self.cast_page.add_log(f"{info.name}: {protocol.describe(event)}")
@@ -491,8 +511,26 @@ def smoke_test(app: QApplication) -> int:
     return 1 if problems else 0
 
 
-def main() -> int:
+def _setup_logging():
+    """Warnings to the console; the log panel (opencaster.gui) and every
+    warning also to paths.LOG_FILE, rotated at 1 MB."""
+    from .. import paths
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger().handlers[0].setLevel(logging.WARNING)
+    logging.getLogger("opencaster.gui").setLevel(logging.INFO)
+    try:
+        fh = logging.handlers.RotatingFileHandler(paths.LOG_FILE, maxBytes=1_000_000,
+                                                  backupCount=2, encoding="utf-8")
+    except OSError as e:
+        log.warning("no log file: %s", e)
+        return
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logging.getLogger().addHandler(fh)
+    log.info("OpenCaster started - logging to %s", paths.LOG_FILE)
+
+
+def main() -> int:
+    _setup_logging()
     if sys.platform == "win32":     # own taskbar icon instead of python.exe's
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("OpenCaster.GUI")
@@ -504,6 +542,14 @@ def main() -> int:
     app.setStyleSheet(T.STYLESHEET)
     if "--smoke-test" in sys.argv:
         return smoke_test(app)
+    # Two instances fight over the same wands: each one's scans and connects
+    # make the other's time out, and neither ever holds a link.
+    from .. import paths
+    lock = QLockFile(str(paths.LOCK_FILE))
+    if not lock.tryLock(100):
+        log.warning("OpenCaster is already running")
+        QMessageBox.information(None, "OpenCaster", "OpenCaster is already running.")
+        return 0
     bridge = CoreBridge(OpenCaster())
     win = MainWindow(bridge)
     win.show()

@@ -13,6 +13,8 @@ videos/
 progress.json
 settings.json
 wand_profiles.json
+opencaster.log*
+opencaster.lock
 *.tmp
 
 # Python

@@ -71,6 +71,7 @@ class WandManager:
     RESCAN_S         = 10.0
     PASSIVE_SCAN_S   = 20.0     # passive mode: time between scans
     PROBE_SCAN_S     = 3.0      # short scan before retrying a wand that failed to connect
+    BLIND_RETRY_S    = 60.0     # ...but retry anyway this long after a failure, seen or not
     BOX_MAX_FAILURES = 5
 
     def __init__(self, auto: Iterable[str] = (), auto_connect: bool = True,
@@ -92,6 +93,7 @@ class WandManager:
         self._box_tasks: dict = {}
         self._dismissed: set = set()            # disconnected by hand this session
         self._scan_task: Optional[asyncio.Task] = None
+        self._deaf = False                      # last full scan heard no BLE device at all
         self._radio = asyncio.Lock()            # one connect or scan at a time
         self._wake = asyncio.Event()            # supervisor: re-check now
         self._stop = asyncio.Event()
@@ -109,7 +111,8 @@ class WandManager:
                 if not self._wanted:
                     pick = self._first_found()
                     if pick is None:
-                        self._status(f"No wand found - scanning again in {self.RESCAN_S:.0f} s")
+                        self._status(f"{self._none_found('No wand found')} - "
+                                     f"scanning again in {self.RESCAN_S:.0f} s")
                         await self._sleep(self.RESCAN_S)
                         continue
                     self.connect(pick.address)
@@ -191,6 +194,13 @@ class WandManager:
     def _status(self, text: str):
         self.events.emit("status", text)
 
+    def _none_found(self, text: str) -> str:
+        """`text`, or a Bluetooth hint when the scan heard nothing at all: some
+        adapters (Intel) stop reporting advertisements until toggled."""
+        if self._deaf:
+            return "Bluetooth sees no devices at all - try turning Bluetooth off and on"
+        return text
+
     def _known_address(self, address: str) -> str:
         """Match an address case-insensitively against found/wanted ones."""
         for a in (*self._wanted, *self.found):
@@ -224,8 +234,8 @@ class WandManager:
         for info in in_range:
             self.connect(info.address)
         if not in_range and not self._wanted:
-            self._status(f"Passive mode: no wand in range - scanning again in "
-                         f"{self.PASSIVE_SCAN_S:.0f} s")
+            self._status(f"Passive mode: {self._none_found('no wand in range')} - "
+                         f"scanning again in {self.PASSIVE_SCAN_S:.0f} s")
         await self._sleep(self.PASSIVE_SCAN_S)
 
     def _dispatch(self, device: Device, event):
@@ -234,8 +244,10 @@ class WandManager:
     async def _scan(self, duration: float) -> dict:
         early = asyncio.Event()
         new_boxes = []
+        heard = set()                           # every BLE device, wand or not
 
         def seen(device, adv):
+            heard.add(device.address)
             name = device.name or adv.local_name
             if not name or not name.startswith((p.WAND_PREFIX, p.BOX_PREFIX)):
                 return
@@ -260,6 +272,7 @@ class WandManager:
                         await asyncio.wait_for(early.wait(), duration)
                     except asyncio.TimeoutError:
                         pass
+                self._deaf = not heard
             except Exception as e:
                 self._status(f"Scan failed: {e}")
             finally:
@@ -276,7 +289,9 @@ class WandManager:
     async def _seen_since(self, address: str, since: float) -> bool:
         """Has a scan seen this wand advertising since `since`?  Runs a short
         scan if not.  A failed connect holds the radio for the whole connect
-        timeout, so an unreachable wand is only retried once it shows up again."""
+        timeout, so an unreachable wand is only retried once it shows up again
+        (or BLIND_RETRY_S later: a wand still linked elsewhere - another app,
+        or a link Windows kept from a failed connect - doesn't advertise)."""
         if self._seen.get(address, -1e9) > since:
             return True
         await self.scan(self.PROBE_SCAN_S)
@@ -286,7 +301,9 @@ class WandManager:
         retry, failed_at = 2.0, None
         try:
             while not (self._stop.is_set() or drop.is_set()):
-                if failed_at is not None and not await self._seen_since(info.address, failed_at):
+                if failed_at is not None \
+                        and time.monotonic() - failed_at < self.BLIND_RETRY_S \
+                        and not await self._seen_since(info.address, failed_at):
                     retry = min(retry * 1.5, 15.0)
                     self._status(f"{info.name}: not in range - looking again in {retry:.0f} s")
                     await _first(asyncio.sleep(retry), drop.wait(), self._stop.wait())

@@ -166,10 +166,13 @@ class Wand(Device):
     """A wand link: haptic init, connect animation, IMU stream, battery."""
     welcome_effect: Optional[Effect] = None     # connect animation (default: welcome())
     # A wand can stop streaming IMU while staying connected (seen after hours
-    # connected).  Pressing the pads after this long without a packet restarts
-    # the stream; if it stays silent for as long again, the link is dropped
-    # and the manager reconnects the wand, so always-on setups recover alone.
-    IMU_STALE_S = 1.0
+    # connected), or never start (IMU_START lost while several wands set up at
+    # once).  A watchdog restarts the stream after this long without a packet;
+    # if it stays silent for as long again, the link is dropped and the
+    # manager reconnects the wand, so always-on setups recover alone.  Long
+    # enough to ride out the stalls of a busy radio (three wands).
+    IMU_STALE_S = 2.0
+    IMU_CHECK_S = 0.5                           # watchdog period
     _imu_at: Optional[float] = None             # last IMU packet (or stream start)
     _imu_revive: Optional[asyncio.Task] = None
 

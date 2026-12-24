@@ -5,6 +5,7 @@ reacts to core events and sends commands through the bridge; all casting
 rules live in opencaster.casting.
 """
 
+import logging
 from datetime import datetime
 from typing import Optional
 
@@ -20,6 +21,8 @@ from . import theme as T
 from .media import VideoPanel
 from .trail import TrailCanvas
 from .widgets import FlowLayout, SensorPads, SpellArt, StatusDot, card, section
+
+log = logging.getLogger(__name__)
 
 ANY = "Any spell"
 VIDEO_DELAY_MS = 1200       # show the spell burst before its video takes over the stage
@@ -534,6 +537,7 @@ class CastPage(QWidget):
         self.imu.setText("\n".join(self._imu_rows.values()))
 
     def add_log(self, text: str, colour: Optional[str] = None):
+        log.info(text)                              # also to the log file
         ts = datetime.now().strftime("%H:%M:%S")
         self.log.appendHtml(f"<span style='color:{T.TEXT_FAINT}'>{ts}</span>&nbsp; "
                             f"<span style='color:{colour or T.TEXT_DIM}'>{text}</span>")

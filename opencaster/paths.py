@@ -41,3 +41,5 @@ CASTS_FILE    = ROOT / "casts" / "casts.jsonl"  # labelled casts
 PROFILES_FILE = ROOT / "wand_profiles.json"     # per-wand motion calibration
 PROGRESS_FILE = ROOT / "progress.json"          # spell mastery counts (gitignored)
 SETTINGS_FILE = ROOT / "settings.json"          # default colour, house, patronus, API (gitignored)
+LOG_FILE      = ROOT / "opencaster.log"         # GUI log panel + warnings, rotated (gitignored)
+LOCK_FILE     = ROOT / "opencaster.lock"        # held while the GUI runs: one instance (gitignored)
