@@ -18,6 +18,9 @@ Settings → Media, and `python -m opencaster.media_pack` does it by hand
 (`--check`, `--force`, `--dest DIR`).  Your own copy works too: put the files
 anywhere under `media/`.
 
+Spells you add keep theirs in `custom_spells.json`, in the same format (see
+[Custom spells](spells.md#custom-spells)).
+
 | Media | Source | Used for |
 |-------|--------|----------|
 | Wand lights + haptics | `config_wand.macros_payoff` in `media/spellbook.json` | A recognised spell's effect on the wand, encoded like the app's `MacroFactory` (see [Lights and haptics](protocol.md#lights-and-haptics)) |

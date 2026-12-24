@@ -170,22 +170,24 @@ def load_template(path: Path) -> Optional[SpellTemplate]:
 
 
 class SpellLibrary:
-    """All templates in a folder, sorted by name, looked up by spell_key."""
+    """All templates in a folder (and any more folders, such as the user's own
+    spells), sorted by name, looked up by spell_key."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, *more):
         self.folder = Path(folder)
+        self.folders = tuple(dict.fromkeys((self.folder, *map(Path, more))))
         self._by_key: dict = {}
         self.reload()
 
     def reload(self):
         found = {}
-        if self.folder.is_dir():
-            for f in sorted(self.folder.glob("*.svg"), key=lambda f: f.stem.lower()):
-                t = load_template(f)
-                if t is not None:
-                    found[t.key] = t
-        else:
+        if not self.folder.is_dir():
             log.warning("spell folder not found: %s", self.folder)
+        files = [f for folder in self.folders for f in folder.glob("*.svg")]
+        for f in sorted(files, key=lambda f: f.stem.lower()):
+            t = load_template(f)
+            if t is not None:
+                found[t.key] = t
         self._by_key = found                   # swap: readers keep a consistent view
         log.info("%d spell templates loaded", len(found))
 

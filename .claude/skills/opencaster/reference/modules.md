@@ -68,7 +68,7 @@ from opencaster.casting import (SpellLibrary, SpellMatcher, CastSession, CastRes
                                 GestureTracker, CastLog, WandProfiles, spell_key)
 ```
 
-- `SpellLibrary(spells_dir)` – `.templates`, `.get(name)` (case/space-insensitive),
+- `SpellLibrary(spells_dir, *more_dirs)` – `.templates`, `.get(name)` (case/space-insensitive),
   `.names()`, `.reload()`.  `SpellTemplate`: `name`, `key`, `points` (64×2,
   y up, centred, max |coord| 1), `outline` (full path, same frame).
 - `spell_key("Wingardium Leviosa") == "wingardiumleviosa"` – compare names with it.

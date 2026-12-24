@@ -8,6 +8,7 @@ gitignored and supplied by the user:
                                           wand/box light + haptic macros
     media/**/sfx_<spell>_cast_NN.mp3      casting sounds (one picked at random)
     media/**/<spell>_video_payoff.mp4     spell payoff videos
+    media/custom_spells.json              spells the user added (custom_spells.py)
 
 Spells are matched by spell_key() (lower-case letters/digits), so the
 template spells/Wingardium Leviosa.svg picks up the "Wingardium Leviosa"
@@ -30,6 +31,10 @@ from typing import Optional
 log = logging.getLogger(__name__)
 
 DIFFICULTY = ("Beginner", "Intermediate", "Expert")
+CUSTOM_BOOK = "custom_spells.json"
+SOUND_TYPES = (".mp3", ".wav", ".ogg", ".m4a", ".flac")
+VIDEO_TYPES = (".mp4", ".m4v", ".mov", ".mkv", ".webm")
+VIDEO_SUFFIX = "_video_payoff"
 MASTERY_CASTS = 10      # "Successfully cast 10 times to master this spell"
 
 
@@ -92,6 +97,7 @@ class SpellInfo:
     box_macros: tuple = ()
     sounds: tuple = field(default=(), compare=False)
     video: Optional[Path] = None
+    custom: bool = False           # added by the user
 
     @property
     def difficulty_name(self) -> str:
@@ -182,13 +188,19 @@ class Spellbook:
         self.media = m
 
     def reload(self):
-        entries = []
-        book = self.media_dir / "spellbook.json"
-        if book.is_file():
-            try:
-                entries = json.loads(book.read_text(encoding="utf-8")).get("spells", [])
-            except Exception as e:
-                log.warning("cannot read %s: %s", book, e)
+        entries, custom = [], set()
+        for book in (self.media_dir / "spellbook.json", self.media_dir / CUSTOM_BOOK):
+            if book.is_file():
+                try:
+                    found = json.loads(book.read_text(encoding="utf-8")).get("spells", [])
+                    keys = {spell_key(s["spell_name"]) for s in found}
+                except Exception as e:
+                    log.warning("cannot read %s: %s", book, e)
+                    continue
+                if book.name == CUSTOM_BOOK:
+                    custom = keys - {spell_key(s["spell_name"]) for s in entries}
+                    found = [s for s in found if spell_key(s["spell_name"]) in custom]
+                entries = entries + found
 
         mp3s, videos, every = [], {}, []
         if self.media_dir.is_dir():
@@ -196,10 +208,11 @@ class Spellbook:
                 for f in files:
                     low = f.lower()
                     every.append(Path(root) / f)
-                    if low.endswith(".mp3"):
+                    stem, ext = os.path.splitext(low)
+                    if ext in SOUND_TYPES:
                         mp3s.append(Path(root) / f)
-                    elif low.endswith("_video_payoff.mp4"):
-                        videos[spell_key(f[:-len("_video_payoff.mp4")])] = Path(root) / f
+                    elif ext in VIDEO_TYPES and stem.endswith(VIDEO_SUFFIX):
+                        videos[spell_key(stem[:-len(VIDEO_SUFFIX)])] = Path(root) / f
         self._mp3s = mp3s
         self._index_media(every)
 
@@ -207,7 +220,11 @@ class Spellbook:
         sounds: dict = {}
         for mp3 in mp3s:
             fname = spell_key(mp3.stem)
-            hits = [k for k in keys if k in fname]
+            own = re.fullmatch(r"sfx(.+)cast\d+", fname)
+            if own and own[1] in custom:        # a custom spell takes only its own files,
+                sounds.setdefault(own[1], []).append(mp3)       # whatever it is called
+                continue
+            hits = [k for k in keys if k in fname and k not in custom]
             if hits:
                 sounds.setdefault(max(hits, key=len), []).append(mp3)
 
@@ -231,7 +248,7 @@ class Spellbook:
                 wand_macros=tuple((s.get("config_wand") or {}).get("macros_payoff") or ()),
                 box_macros=tuple((s.get("config_wandbox") or {}).get("macros_payoff") or ()),
                 sounds=tuple(sorted(sounds.get(key, ()))),
-                video=videos.get(key))
+                video=videos.get(key), custom=key in custom)
         self._spells = spells
         self._videos = videos
         log.info("spellbook: %d spells, %d sounds, %d videos", len(spells), len(mp3s), len(videos))

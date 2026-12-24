@@ -12,8 +12,9 @@ is the file name.  Name it after the spellbook entry (e.g.
 
 ## Adding a spell
 
-- **Draw it:** `python tools/spell_editor.py` lets you draw with the mouse,
-  smooth the stroke and save straight to `spells/`.
+- **In the app:** Spellbook → **Add Custom Spell**.  Draw the gesture with the
+  mouse or choose an SVG, fill in its details and pick its files; see
+  [Custom spells](#custom-spells).
 - **Trace a gesture diagram:** `tools/gesture_png_to_svg.py` traces images
   like eigger's (a stroke running from a start dot to an arrowhead).  Guide
   points in `tools/gesture_waypoints.json` fix the drawing order (dot,
@@ -24,6 +25,38 @@ is the file name.  Name it after the spellbook entry (e.g.
   python tools/gesture_png_to_svg.py grid  PNG_DIR out/ --only name     # gridded image to read points from
   python tools/gesture_png_to_svg.py trace PNG_DIR out/ --only name --review out/review.png
   ```
+
+### Custom spells
+
+**Choose files…** takes all of a spell's files at once and sorts them by type
+(or choose them one by one, or drop them on the window).  They are copied to
+where OpenCaster looks for them:
+
+| File | Saved as | Without it |
+|------|----------|------------|
+| Gesture (`.svg`, or drawn) | `spells/<Name>.svg` | required |
+| Card icon (`.png`; white on transparent looks best) | `spells/icons/<name>.png` | the gesture is shown |
+| Sounds (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`) | `media/sounds/sfx_<name>_cast_NN` | silent |
+| Video (`.mp4`, `.m4v`, `.mov`, `.mkv`, `.webm`) | `media/<name>_video_payoff` | none |
+| Wand effect (`.json`) | `media/custom_spells.json` | made from the chosen colour and **Vibrate the wand** |
+
+The wand effect file holds a list of commands like those under
+`macros_payoff` in `media/spellbook.json`, or a whole entry from it (which can
+include the box's effect).  The name, pronunciation, type and overview go to
+`media/custom_spells.json` too, which updates to OpenCaster leave alone; like
+the rest of `media/` it isn't tracked by git, but the SVG and icon in `spells/`
+are.  In the Windows release `spells/` is a folder next to `media/`.
+
+**From a spell…** uses another spell's sounds, video or wand effect instead of
+a file, with a preview.  They are copied, so changing or deleting that spell
+later makes no difference.
+
+Every spell needs its own **name**, **gesture** and **icon**: the window refuses
+ones another spell has, including a redrawn gesture or a resized icon.  It
+only warns when a gesture is very like another spell's.  (Drawn the other way
+round, a gesture counts as a different one.)  A custom
+spell's page has **Edit…**, which also deletes it.  The original spells can't
+be changed there; edit their SVGs instead.
 
 Every extra spell is one more shape a cast can be confused with, so check new
 ones with `python -m opencaster.casting evaluate`.

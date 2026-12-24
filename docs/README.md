@@ -20,7 +20,7 @@
   command lines
 - [Control API](api.md) – light and buzz the wands and hear about casts over
   HTTP
-- [Spells](spells.md) – adding spells, tuning recognition and how
+- [Spells](spells.md) – adding spells (in the app or by hand), tuning recognition and how
   recognition works
 - [Architecture](architecture.md) – how the modules fit together, and every
   project file

@@ -61,7 +61,8 @@ a wand (window_open → trail events → cast), so engines never special-case it
 ## A new spell
 - One SVG in `spells/`, a single `<path>` in a 200×200 viewBox, drawn in
   casting order (direction matters).  File name = spell name (matching the
-  spellbook entry picks up its effects).  `tools/spell_editor.py` draws one.
+  spellbook entry picks up its effects).  The Spellbook's
+  **Add Custom Spell** (`opencaster/custom_spells.py`) draws and saves one.
 - Every new template can be confused with others: run
   `python -m opencaster.casting evaluate` before and after.
 - Give it an element in `opencaster/elements.py` if it should duel, and a

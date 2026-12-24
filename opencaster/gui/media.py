@@ -28,6 +28,10 @@ class SoundPlayer:
         if self._player.playbackState() != QMediaPlayer.StoppedState:
             self._player.stop()
 
+    def release(self):
+        self.stop()
+        self._player.setSource(QUrl())
+
 
 class VideoPanel(QVideoWidget):
     """Plays a video, or several back to back; emits finished at the end, on
@@ -60,6 +64,8 @@ class VideoPanel(QVideoWidget):
         self._queue = []
         if self._player.playbackState() != QMediaPlayer.StoppedState:
             self._player.stop()
+        if not self._player.source().isEmpty():
+            self._player.setSource(QUrl())      # lets go of the file
         self.finished.emit()
 
     @property

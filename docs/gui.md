@@ -86,6 +86,12 @@ mastery progress, with buttons to practise it, play its effect on the wands,
 play its sound or watch its video.  Expecto Patronum's page has a **Patronus**
 picker and Colovaria's a **house** picker.
 
+**Add Custom Spell**, beside the heading, adds a spell of your own: draw its
+gesture and give it an icon, sounds, a video and wand lights, from your files or
+borrowed from another spell (see
+[Custom spells](spells.md#custom-spells)).  **Edit…** on its page changes or
+deletes it.
+
 ## Settings (⚙)
 
 | Setting | What it does |

@@ -34,6 +34,7 @@ else:
 
 SPELLS_DIR    = BUNDLE / "spells"               # gesture templates (SVG)
 ICONS_DIR     = SPELLS_DIR / "icons"            # original gesture PNGs (eigger, MIT)
+USER_SPELLS_DIR = ROOT / "spells"               # spells the user adds (the same folder from source)
 MEDIA_DIR     = ROOT / "media"                  # spellbook.json + sounds/videos (gitignored)
 if FROZEN and not MEDIA_DIR.is_dir():           # media/ next to the exe even when data moved
     MEDIA_DIR = Path(sys.executable).resolve().parent / "media"

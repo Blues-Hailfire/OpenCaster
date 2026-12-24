@@ -5,13 +5,15 @@ mastery, effect preview and the payoff video, like the original app.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QProgressBar,
-                               QPushButton, QScrollArea, QStackedLayout, QStackedWidget,
+from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QProgressBar, QPushButton, QScrollArea, QStackedLayout, QStackedWidget,
                                QVBoxLayout, QWidget)
 
+from ..custom_spells import SpellError
 from ..settings import HOUSES
 from ..spellbook import MASTERY_CASTS
 from . import theme as T
+from .custom_spell import CustomSpellDialog
 from .media import VideoPanel
 from .settings_dialog import _chip_icon
 from .widgets import FlowLayout, SpellArt, SpellCard, card, section
@@ -24,6 +26,7 @@ class SpellbookPage(QWidget):
         self._practise = practise
         self._cards: dict = {}
         self._current = None
+        self._open_next = None          # a spell just added: shown once it has loaded
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -59,7 +62,15 @@ class SpellbookPage(QWidget):
         self.summary = QLabel("")
         self.summary.setObjectName("Dim")
         titles.addWidget(kicker)
-        titles.addWidget(title)
+        heading = QHBoxLayout()
+        heading.setSpacing(18)
+        heading.addWidget(title)
+        self.add_spell = QPushButton("Add Custom Spell")
+        self.add_spell.setToolTip("Draw a spell of your own and give it an icon, sounds, a video and lights")
+        self.add_spell.clicked.connect(lambda: self._edit_spell(""))
+        heading.addWidget(self.add_spell, 0, Qt.AlignVCenter)
+        heading.addStretch()
+        titles.addLayout(heading)
         titles.addWidget(self.summary)
         head.addLayout(titles)
         head.addStretch()
@@ -91,8 +102,27 @@ class SpellbookPage(QWidget):
             self._cards[t.key] = c
         self._filter(self.search.text())
         self._update_summary()
-        if self._current and not self.state.template(self._current):
-            self.pages.setCurrentIndex(0)
+        if self._open_next and self.state.template(self._open_next):
+            self.show_spell(self._open_next)
+            self._open_next = None
+        elif self._current and not self.state.template(self._current):
+            self._back()
+        elif self._current and self.state.info(self._current) and self.state.info(self._current).custom:
+            self.show_spell(self._current)      # it may just have been edited
+
+    def _edit_spell(self, name: str):
+        """Add a custom spell, or edit this one."""
+        self.video.stop()                       # its file may be replaced
+        try:
+            dialog = CustomSpellDialog(self.state, name, self)
+        except SpellError as e:
+            QMessageBox.warning(self, "Custom spell", str(e))
+            return
+        if dialog.exec() and dialog.saved:
+            if self.state.template(dialog.saved):
+                self.show_spell(dialog.saved)
+            else:
+                self._open_next = dialog.saved
 
     def _filter(self, text: str):
         text = text.strip().lower()
@@ -191,6 +221,7 @@ class SpellbookPage(QWidget):
         self.d_uses = QLabel()
         for x in (self.d_overview, self.d_uses):
             x.setWordWrap(True)
+            x.setTextFormat(Qt.PlainText)
             x.setFont(T.font(11))
             x.setStyleSheet(f"color: {T.TEXT}; line-height: 140%;")
         for x in (self.d_overview_h, self.d_overview, self.d_uses_h, self.d_uses):
@@ -209,7 +240,10 @@ class SpellbookPage(QWidget):
         self.b_sound.clicked.connect(self._play_sound)
         self.b_video = QPushButton("Watch video")
         self.b_video.clicked.connect(self._play_video)
-        for b in (self.b_practise, self.b_wand, self.b_sound, self.b_video):
+        self.b_edit = QPushButton("Edit…")
+        self.b_edit.setToolTip("Change or delete this custom spell")
+        self.b_edit.clicked.connect(lambda: self._edit_spell(self._current))
+        for b in (self.b_practise, self.b_wand, self.b_sound, self.b_video, self.b_edit):
             buttons.addWidget(b)
         buttons.addStretch()
         il.addLayout(buttons)
@@ -233,7 +267,7 @@ class SpellbookPage(QWidget):
         self.d_sub.setText(info.subtitle if info else "")
         self.d_sub.setVisible(bool(info and info.subtitle))
         self.d_tags.setText("  ·  ".join(x for x in (
-            info.spell_type.upper() if info else "", info.difficulty_name.upper() if info else "")
+            info.spell_type.upper(), info.difficulty_name.upper(), "CUSTOM SPELL" if info.custom else "")
             if x) if info else "NOT IN THE SPELLBOOK")
 
         count = self.state.count(t.name)
@@ -253,6 +287,7 @@ class SpellbookPage(QWidget):
             label.setVisible(bool(text))
         self.b_sound.setEnabled(bool(info and info.sounds))
         self.b_video.setEnabled(bool(info and info.video))
+        self.b_edit.setVisible(bool(info and info.custom))
         self._show_choice(t.key)
         self.pages.setCurrentIndex(1)
 

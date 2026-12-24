@@ -9,7 +9,6 @@ from PySide6.QtGui import QImage
 
 from ..casting import CastSizes, spell_key
 from ..casting.session import MIN_GESTURE_DEG
-from ..paths import ICONS_DIR
 from ..spellbook import MASTERY_CASTS
 from .media import SoundPlayer
 
@@ -76,8 +75,8 @@ class AppState(QObject):
         self.templates = sorted(templates, key=lambda t: t.name.lower())
         self._by_key = {t.key: t for t in self.templates}
         self.spellbook = spellbook
-        self._icon_files = ({spell_key(p.stem): p for p in ICONS_DIR.glob("*.png")}
-                            if ICONS_DIR.is_dir() else {})
+        self._icon_files = {spell_key(p.stem): p for folder in self.bridge.core.library.folders
+                            for p in (folder / "icons").glob("*.png")}
         self._icons = {}
         self.library_changed.emit()
 
@@ -151,6 +150,11 @@ class AppState(QObject):
         if key not in self._sounds:
             self._sounds[key] = SoundPlayer()
         return self._sounds[key]
+
+    def release_sounds(self):
+        """Let go of the sound files, so they can be replaced or deleted."""
+        for player in self._sounds.values():
+            player.release()
 
     def cast_loop(self, address: str, on: bool):
         """The ambient wand-movement loop while a wand's cast window is open."""

@@ -15,6 +15,7 @@ Wingardium Leviosa floats it only while a wand holds the charm: let_go()
 drops it (or, frozen by Immobulus, once that wears off).
 """
 
+import inspect
 import random
 import time
 from dataclasses import dataclass, field
@@ -184,9 +185,9 @@ class Pumpkin:
                 and self.movable:
             return Outcome(spell, f"{spell} strains, but {self.movable} hold it fast",
                            ("strain",), blocked=True)
-        handler = getattr(self, f"_{key}", None)
-        if handler:
-            text, fx = handler(spell)
+        handler = getattr(type(self), f"_{key}", None)
+        if inspect.isfunction(handler) and list(inspect.signature(handler).parameters) == ["self", "spell"]:
+            text, fx = handler(self, spell)     # (a custom spell may be called "Cast" or "Spill")
         else:
             text, fx = f"{spell} sparkles over the {self.THING}", ("sparkle",)
         return Outcome(spell, text, tuple(fx))

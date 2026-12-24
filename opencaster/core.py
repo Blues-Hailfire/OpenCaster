@@ -46,6 +46,7 @@ from . import npc as N
 from . import paths
 from .casting import (CastLog, CastResult, CastSession, GestureTracker, Match, SpellLibrary, SpellMatcher,
                       WandProfiles, spell_key)
+from .custom_spells import CustomSpells
 from .duel import CLUB_MAX_PLAYERS, CLUB_ORDERS, ClashDuel, ClubDuel, Duel
 from .elements import battle_spells
 from .settings import HOUSES, Settings, normalise_color, rgb
@@ -63,10 +64,13 @@ class OpenCaster:
     def __init__(self, spells_dir=paths.SPELLS_DIR, media_dir=paths.MEDIA_DIR,
                  casts_file=paths.CASTS_FILE, profiles_file=paths.PROFILES_FILE,
                  progress_file=paths.PROGRESS_FILE, settings_file=paths.SETTINGS_FILE,
-                 boxes: bool = True, use_api: bool = True):
+                 boxes: bool = True, use_api: bool = True, user_spells_dir=None):
         self.events = Emitter()
         self.settings = Settings(settings_file)
-        self.library = SpellLibrary(spells_dir)
+        if user_spells_dir is None:         # where custom spells are added
+            user_spells_dir = paths.USER_SPELLS_DIR if spells_dir == paths.SPELLS_DIR else spells_dir
+        self.library = SpellLibrary(spells_dir, user_spells_dir)
+        self.custom = CustomSpells(user_spells_dir, media_dir)
         self.spellbook = Spellbook(media_dir, self.settings.house_color)
         self.profiles = WandProfiles(profiles_file)
         self.progress = Progress(progress_file)

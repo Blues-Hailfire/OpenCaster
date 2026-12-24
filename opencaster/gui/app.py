@@ -486,7 +486,7 @@ def smoke_test(app: QApplication) -> int:
                       use_api=False)
     svgs = len(list(paths.SPELLS_DIR.glob("*.svg")))
     print(f"spells: {len(core.library)} templates loaded of {svgs} in {paths.SPELLS_DIR}")
-    if not len(core.library) or len(core.library) != svgs:
+    if not svgs or len(core.library) < svgs:
         problems.append("spell templates missing")
     if not any(paths.ICONS_DIR.glob("*.png")):
         problems.append("spell icons missing")

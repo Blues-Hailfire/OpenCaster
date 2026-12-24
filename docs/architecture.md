@@ -45,6 +45,7 @@ BLE ──▶ opencaster.wand ──notify──▶ opencaster.casting ──cas
 | `opencaster/casting/` | **Spell assessment** (numpy/scipy only): `tracker.py` gyro gesture tracker · `shapes.py` SVG templates · `matcher.py` DTW recogniser and thresholds · `session.py` casting state machine · `calibration.py` motion calibration logic · `castlog.py` labelled casts · `profiles.py` per-wand calibration · `__main__.py` evaluate / replay CLI |
 | `opencaster/recognition/` | **Recognition testing and training** (offline; never loaded by the app): `synth.py` synthetic casts and near-misses, per-spell threshold fitting · `gpu.py` bulk DTW scoring on the GPU (OpenCL, optional) · `__main__.py` synth CLI |
 | `opencaster/spellbook.py` | Original spell data, cast colours, sounds, videos; mastery progress |
+| `opencaster/custom_spells.py` | Saves, edits and deletes the user's own spells (files + `media/custom_spells.json`) |
 | `opencaster/media_pack.py` | Downloads, checks and unpacks the media pack into `media/` |
 | `opencaster/settings.py` | Default colour, house, Patronus, passive mode, API settings (`settings.json`) |
 | `opencaster/duel.py` | Duel rules: quick-draw, clash and Duelling Club |
@@ -53,8 +54,8 @@ BLE ──▶ opencaster.wand ──notify──▶ opencaster.casting ──cas
 | `opencaster/environment.py`, `christmas.py` | The enchanted jack-o'-lantern's and Christmas tree's rules (pure logic) |
 | `opencaster/api/` | Control API: `server.py` (HTTP + SSE), `client.py` (stdlib client), `__main__.py` CLI |
 | `opencaster/core.py` | Wires the wands to casting, effects, duels and the API; `python -m opencaster` runs it headless |
-| `opencaster/gui/` | PySide6 interface: cast page (a stage per wand), spellbook, duel (quick-draw, clash and Duelling Club; `elements.py` wheel and legend), environment (`pumpkin.py` and `christmas.py` scenes, `common_rooms.py` backdrops, `mascots.py` house animals), settings, calibration, `haptics.py` (lights and vibration test); `assets/` holds the logo and app icon |
-| `tools/` | Spell authoring: `spell_editor.py`, `gesture_png_to_svg.py`, `gesture_waypoints.json` |
+| `opencaster/gui/` | PySide6 interface: cast page (a stage per wand), spellbook, duel (quick-draw, clash and Duelling Club; `elements.py` wheel and legend), environment (`pumpkin.py` and `christmas.py` scenes, `common_rooms.py` backdrops, `mascots.py` house animals), `custom_spell.py` (Add Custom Spell), settings, calibration, `haptics.py` (lights and vibration test); `assets/` holds the logo and app icon |
+| `tools/` | Spell authoring: `gesture_png_to_svg.py`, `gesture_waypoints.json` |
 | `spells/` | Spell templates (52 SVGs, used for recognition and the trail guide) |
 | `spells/icons/` | Original gesture PNGs by eigger (MIT), shown on spell cards |
 | `casts/casts.jsonl` | Labelled casts |
